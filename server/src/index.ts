@@ -57,8 +57,10 @@ attachSignaling(httpServer, {
   allowedOrigins,
   iceServers: () => iceServers(turnCfg, Date.now()),
 });
-httpServer.listen(port, () => {
-  console.log(`cone-of-silence server (http + ws) listening on :${port}`);
+// HOST=127.0.0.1 in production keeps the port reachable only through Caddy; unset listens on all interfaces.
+const host = process.env.HOST || undefined;
+httpServer.listen(port, host, () => {
+  console.log(`cone-of-silence server (http + ws) listening on ${host ?? ""}:${port}`);
 });
 // Recover any rows left "processing" by a previous crash, then start draining the
 // queue. Runs after listen() so a slow recover/first-job never delays health checks.

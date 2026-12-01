@@ -51,7 +51,7 @@ apex 308-redirects to it. Both origins are in ALLOWED_ORIGINS.
    password manager / local `server/.env`), plus:
    `TOKEN_STORE=supabase`,
    `ALLOWED_ORIGINS=https://coneofsilence.app,https://www.coneofsilence.app,https://cone-of-silence.vercel.app,http://localhost:3000`,
-   `PORT=8787`, `UPLOAD_DIR=/opt/cone-of-silence/uploads`,
+   `PORT=8787`, `HOST=127.0.0.1` (only Caddy can reach the port), `UPLOAD_DIR=/opt/cone-of-silence/uploads`,
    `RNNOISE_MODEL=/opt/cone-of-silence/models/std.rnnn`,
    `TURN_SECRET` (from password manager; generate with `openssl rand -hex 32`),
    `TURN_URLS=turn:turn.coneofsilence.app:3478?transport=udp,turn:turn.coneofsilence.app:3478?transport=tcp`
@@ -67,7 +67,7 @@ apex 308-redirects to it. Both origins are in ALLOWED_ORIGINS.
    then on the box: move them to `/etc/systemd/system/` and
    `/etc/caddy/Caddyfile`, `systemctl daemon-reload`,
    `systemctl enable --now cone-server`, `systemctl reload caddy`.
-7. Verify: `journalctl -u cone-server -n 5` shows "listening on :8787", and
+7. Verify: `journalctl -u cone-server -n 5` shows "listening on 127.0.0.1:8787", and
    from anywhere:
    `curl -s https://api.coneofsilence.app/tokens/verify -X POST -H 'Content-Type: application/json' -d '{"token":"nope"}'`
    → `{"valid":false,"reason":"invalid"}` (proves DNS+TLS+Caddy+Node+Supabase).
