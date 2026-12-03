@@ -70,18 +70,32 @@ export function createVerifyRouter(store: TokenStore): Router {
       res.status(401).json({ error: "denied" });
       return;
     }
+    let burned;
     try {
-      const result = await store.redeem(token);
-      if (!result.ok) {
-        redeemFailures.recordFailure(key);
-        res.status(401).json({ error: "denied" });
-        return;
-      }
-      const pass = await store.mint(result.grant.label, "studio");
+      burned = await store.redeem(token);
+    } catch {
+      res.status(503).json({ error: "channel unavailable" }); // fail closed, not a credential failure
+      return;
+    }
+    if (!burned.ok) {
+      redeemFailures.recordFailure(key);
+      res.status(401).json({ error: "denied" });
+      return;
+    }
+    try {
+      // Burn first, then mint: minting first would let two concurrent redeems
+      // each get a pass.
+      const pass = await store.mint(burned.grant.label, "studio");
       redeemFailures.clear(key);
       res.status(201).json({ token: pass.token, label: pass.grant.label });
     } catch {
-      res.status(503).json({ error: "channel unavailable" }); // fail closed, not a credential failure
+      // The invite is already spent; best-effort un-burn so the guest can retry.
+      try {
+        await store.restore(burned.grant.id);
+      } catch (err) {
+        console.error("redeem: failed to restore burned invite", burned.grant.id, err);
+      }
+      res.status(503).json({ error: "channel unavailable" });
     }
   });
 

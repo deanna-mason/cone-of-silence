@@ -191,6 +191,33 @@ describe("POST /tokens/verify", () => {
       expect(locked.body).toEqual({ error: "too many attempts" });
     });
 
+    it("mint failure after the burn -> 503 and the invite is restored for retry", async () => {
+      const { app, store } = await setup();
+      const { token: invite } = await store.mint("guest", "studio-invite");
+      let failMint = true;
+      const flaky = Object.create(store) as TokenStore;
+      flaky.mint = async (label, kind) => {
+        if (failMint) throw new StoreUnavailableError("db down");
+        return store.mint(label, kind);
+      };
+      const flakyApp = createApp({
+        store: flaky,
+        accounts: new FakeAccountStore(),
+        adminSecret: "s".repeat(32),
+        allowedOrigins: [],
+        recordings: new FakeRecordingStore(),
+        uploadDir: await mkdtemp(join(tmpdir(), "cos-redeem-flaky-")),
+        runner: { kick() {} },
+      });
+      const failed = await request(flakyApp).post("/tokens/redeem").send({ token: invite });
+      expect(failed.status).toBe(503);
+      expect(failed.body).toEqual({ error: "channel unavailable" });
+      failMint = false;
+      const retry = await request(flakyApp).post("/tokens/redeem").send({ token: invite });
+      expect(retry.status).toBe(201);
+      expect(retry.body.label).toBe("guest");
+    });
+
     it("store outage -> 503 and does not count toward lockout", async () => {
       const down = () => { throw new StoreUnavailableError("db down"); };
       const broken = { redeem: async () => down(), verify: async () => down() } as unknown as TokenStore;
