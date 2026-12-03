@@ -28,6 +28,7 @@ function stubLocation(hash: string) {
       search: "",
       hash,
       assign,
+      reload: vi.fn(),
     },
   });
   return assign;
@@ -110,6 +111,22 @@ test("pasting a room invite link routes into the room with a full-page load", ()
   });
   fireEvent.click(screen.getByRole("button", { name: /join/i }));
   expect(assign).toHaveBeenCalledWith(`/room#r=${ROOM_ID}&s=${SECRET}`);
+});
+
+test("pasting a #studio= or #create= link hands it to the lobby with a full-page load", () => {
+  const INVITE = "i".repeat(22);
+  const studioHash = `#studio=${INVITE}&r=${ROOM_ID}&s=${SECRET}`;
+  for (const hash of [studioHash, `#create=${TOKEN}`]) {
+    const assign = stubLocation("");
+    const { unmount } = render(<LobbyPage />);
+    fireEvent.change(screen.getByPlaceholderText(/paste the invite link here/i), {
+      target: { value: `https://coneofsilence.app/${hash}` },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /join/i }));
+    expect(assign).toHaveBeenCalledWith(`/${hash}`);
+    expect(screen.queryByRole("alert")).toBeNull();
+    unmount();
+  }
 });
 
 test("a paste that is not one of ours is rejected and does not navigate", () => {
