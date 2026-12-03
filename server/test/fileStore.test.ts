@@ -1,4 +1,4 @@
-import { mkdtemp, writeFile } from "node:fs/promises";
+import { mkdtemp, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -133,5 +133,16 @@ describe("FileTokenStore token kinds", () => {
     );
     const store = await FileTokenStore.open(path);
     expect((await store.list())[0]?.kind).toBe("studio-invite");
+  });
+});
+
+describe("FileTokenStore file mode", () => {
+  it.skipIf(process.platform === "win32")("writes the token file mode 600", async () => {
+    const path = await freshPath();
+    const store = await FileTokenStore.open(path);
+    await store.mint("alice");
+    expect((await stat(path)).mode & 0o777).toBe(0o600);
+    await store.mint("bob"); // rewrite via tmp+rename keeps it 600
+    expect((await stat(path)).mode & 0o777).toBe(0o600);
   });
 });

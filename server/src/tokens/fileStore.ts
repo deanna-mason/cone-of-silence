@@ -77,9 +77,11 @@ export class FileTokenStore implements TokenStore {
 
   private async save(): Promise<void> {
     try {
-      await mkdir(dirname(this.path), { recursive: true });
+      await mkdir(dirname(this.path), { recursive: true, mode: 0o700 });
       const tmp = `${this.path}.tmp`;
-      await writeFile(tmp, JSON.stringify(this.data, null, 2));
+      await writeFile(tmp, JSON.stringify(this.data, null, 2), {
+        mode: 0o600,
+      });
       await rename(tmp, this.path); // atomic — no torn files on crash
     } catch (err) {
       throw new StoreUnavailableError(

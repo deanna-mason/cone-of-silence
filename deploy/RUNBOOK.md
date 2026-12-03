@@ -76,8 +76,8 @@ bash deploy/deploy.sh 143.110.227.84
 
 ## The token file
 
-All server state is `/opt/cone-of-silence/data/tokens.json` (owner `cos`; keep it
-`chmod 600`): hashed tokens and their event log, no plaintext tokens, no content.
+All server state is `/opt/cone-of-silence/data/tokens.json` (owner `cos`; the server keeps it mode 600 in a 700
+directory): hashed tokens and their event log, no plaintext tokens, no content.
 Back it up before risky changes: `cp tokens.json tokens.json.bak`. Losing it
 revokes everyone (hosts and studio guests need new tokens). Rooms live in
 memory only, so a restart drops live calls.
@@ -102,15 +102,14 @@ drops the query string) — re-append it to the URL after any refresh.
 Health: `systemctl is-active coturn` alongside the existing checks.
 Episode exchange over a relayed call moves ~3 GB through coturn per episode (DTLS-encrypted, never stored) — ≈3‰ of the droplet's monthly transfer budget.
 
-## Retire Supabase (one-time, after the file-store deploy is verified)
+## Retire Supabase (one-time, in this order)
 
-- [ ] Deploy this version (`deploy.sh`), then confirm `journalctl -u cone-server -n 5` is clean.
-- [ ] Mint a fresh host token and studio invite on /admin; the old tokens do not carry over.
-- [ ] Remove `TOKEN_STORE`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `UPLOAD_DIR`, `RNNOISE_MODEL` from `/opt/cone-of-silence/server/.env`; add `TOKEN_FILE` (above).
-- [ ] Delete the old keepalive: `rm -f /etc/cron.d/cos-keepalive /opt/cone-of-silence/keepalive.sh`.
-- [ ] Remove old data: `rm -rf /opt/cone-of-silence/uploads /opt/cone-of-silence/models`; optionally `apt-get remove ffmpeg`.
-- [ ] Pause or delete the Supabase project (dashboard), and drop its keys from the password manager.
-- [ ] `systemctl restart cone-server`, then run the verify step above.
+- [ ] Edit `/opt/cone-of-silence/server/.env`: remove `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `TOKEN_STORE`, `UPLOAD_DIR`, `RNNOISE_MODEL`; add `TOKEN_FILE=/opt/cone-of-silence/data/tokens.json`. Create the data dir: `install -d -m 700 -o cos -g cos /opt/cone-of-silence/data`.
+- [ ] Run `deploy.sh` (restarts the server).
+- [ ] Verify (step 6 above) and check `journalctl -u cone-server -n 5`.
+- [ ] Only now mint on /admin: a host token for Deanna, set up the studio and mint its studio pass, and Lily's invite. Old tokens do not carry over, and tokens minted before `TOKEN_FILE` is set would land in a different file.
+- [ ] Remove the old keepalive and data: `rm -f /etc/cron.d/cos-keepalive /opt/cone-of-silence/keepalive.sh`; `rm -rf /opt/cone-of-silence/uploads /opt/cone-of-silence/models`; `apt-get remove ffmpeg`.
+- [ ] Last: pause or delete the Supabase project, and drop its keys from the password manager.
 
 ## Lost device
 

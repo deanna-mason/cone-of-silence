@@ -15,13 +15,14 @@ Every claim is grounded in the code paths named alongside it.
 ## 1. Architecture and trust model
 
 Cone of Silence is a small-group (up to 4 seats) encrypted video app with a
-podcast recording mode. Three parties hold infrastructure:
+podcast recording mode. Two parties hold infrastructure:
 
 - **Vercel** serves the static frontend (Next.js).
 - **A DigitalOcean droplet** runs the signaling WebSocket server and a coturn
   TURN relay (behind a TLS-terminating reverse proxy).
-- **A token file on the droplet** (`TOKEN_FILE`, JSON) holds access tokens as
-  hashes. There are no accounts and no database.
+
+The droplet's only state is a JSON token file (`TOKEN_FILE`) of hashed access
+tokens. There are no accounts and no database.
 
 The server is a **trusted postman**. It relays signaling messages and issues
 TURN credentials, but it **never sees plaintext media, the room secret, or any
@@ -311,9 +312,11 @@ squatter invisible and silent (§2), but they still consume a seat.
 ### 5.4 — Signup username-enumeration oracle (retired)
 
 Accounts and signup were removed, so this oracle no longer exists. The
-analogous unauthenticated endpoints, `POST /tokens/verify` and
-`POST /tokens/redeem`, are IP-locked-out after 5 failures per 60s and answer
-failures indistinguishably.
+analogous unauthenticated endpoints are rate-limited: `POST /tokens/verify` is
+IP-locked-out after 5 failures per 60s (it does distinguish reasons such as
+`invalid` vs `revoked`, but only for a token the caller already holds), and
+`POST /tokens/redeem` answers every failure with the same 401 and the same
+lockout.
 
 ### 5.5 — xfer envelope header AAD gap (accepted — confirmed safe to defer)
 
