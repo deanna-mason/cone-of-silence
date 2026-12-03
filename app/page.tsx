@@ -23,6 +23,7 @@ import {
 import {
   pinStudioRoom,
   readStudioName,
+  readStudioRoom,
   readStudioRoomSnapshot,
   subscribeStudioRoom,
 } from "@/lib/studioRoom";
@@ -56,6 +57,16 @@ export default function LobbyPage() {
 
   useEffect(() => {
     const studioInvite = parseStudioInviteHash(window.location.hash);
+    const scrub = () =>
+      history.replaceState(null, "", window.location.pathname + window.location.search);
+    // Background re-verify: a revoked pass is shredded locally. Host token untouched.
+    const reverifyStoredPass = () => {
+      const storedPass = readStudioPass();
+      if (!storedPass) return;
+      void verifyToken(storedPass, "studio").then((status) => {
+        if (status === "inactive") burnStudioPass();
+      });
+    };
     if (studioInvite) {
       // Single-use: redeem for a durable pass. Room keys stay local (fragment
       // only) and are pinned only after a successful redeem.
@@ -63,22 +74,26 @@ export default function LobbyPage() {
         if (result.ok) {
           storeStudioPass(result.pass);
           pinStudioRoom(studioInvite.room);
-          history.replaceState(null, "", window.location.pathname + window.location.search);
+          scrub();
         } else if (result.reason === "used") {
-          setInviteError("This studio invite has already been used. Ask for a new one.");
-          history.replaceState(null, "", window.location.pathname + window.location.search);
+          // Re-opening your own link: this browser already holds a pass for
+          // this very studio, so the spent invite is not an error.
+          const ownLink =
+            readStudioPass() !== null &&
+            readStudioRoom()?.roomId === studioInvite.room.roomId;
+          if (!ownLink) {
+            setInviteError("This studio invite has already been used. Ask for a new one.");
+          }
+          scrub();
         } else {
           // Leave the fragment so a reload can retry.
           setInviteError("Couldn't reach the server. Try the link again.");
         }
+        // Once the invite settles, re-check whatever pass this browser holds.
+        reverifyStoredPass();
       });
-    }
-    const storedPass = studioInvite ? null : readStudioPass();
-    if (storedPass) {
-      // Background re-verify: a revoked pass is shredded locally. Host token untouched.
-      void verifyToken(storedPass, "studio").then((status) => {
-        if (status === "inactive") burnStudioPass();
-      });
+    } else {
+      reverifyStoredPass();
     }
     const incoming = parseCreateHash(window.location.hash);
     if (incoming) {

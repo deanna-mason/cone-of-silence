@@ -99,3 +99,43 @@ test("under StrictMode the single-use invite is redeemed exactly once", async ()
   expect(localStorage.getItem("cos-studio-token")).toBe(PASS);
   expect(screen.queryByText(/already been used/i)).toBeNull();
 });
+
+test("re-opening your own spent link (same pinned studio + pass) is silent and scrubs the hash", async () => {
+  localStorage.setItem("cos-studio-token", PASS);
+  localStorage.setItem("cos-studio-room", JSON.stringify({ roomId: ROOM_ID, secret: SECRET }));
+  mockFetch((url) =>
+    url.includes("/tokens/redeem") ? { status: 401 } : { status: 200, body: { valid: true } },
+  );
+  const replace = vi.spyOn(history, "replaceState");
+  render(<LobbyPage />);
+  await waitFor(() => expect(replace).toHaveBeenCalled());
+  await screen.findByRole("button", { name: /enter studio/i });
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(localStorage.getItem("cos-studio-token")).toBe(PASS);
+  // the stored pass is still re-verified after the invite settled
+  await waitFor(() =>
+    expect(
+      vi.mocked(fetch).mock.calls.filter(([u]) => !String(u).includes("/tokens/redeem")).length,
+    ).toBeGreaterThan(0),
+  );
+});
+
+test("a spent link still errors when the pass is held but the pinned studio differs", async () => {
+  localStorage.setItem("cos-studio-token", PASS);
+  localStorage.setItem(
+    "cos-studio-room",
+    JSON.stringify({ roomId: "C".repeat(22), secret: SECRET }),
+  );
+  mockFetch((url) =>
+    url.includes("/tokens/redeem") ? { status: 401 } : { status: 200, body: { valid: true } },
+  );
+  render(<LobbyPage />);
+  await screen.findByText("This studio invite has already been used. Ask for a new one.");
+});
+
+test("a spent link still errors when the room matches but there is no pass", async () => {
+  localStorage.setItem("cos-studio-room", JSON.stringify({ roomId: ROOM_ID, secret: SECRET }));
+  mockFetch(() => ({ status: 401 }));
+  render(<LobbyPage />);
+  await screen.findByText("This studio invite has already been used. Ask for a new one.");
+});
