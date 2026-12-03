@@ -11,12 +11,12 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn() }),
 }));
 
-// The clipboard-copy-fail test below needs to reach the "in-room" stage,
-// which the real useCallSession hook would drive over an actual WebSocket
-// (jsdom has none) — stub it to a steady "connected" state with no peers,
-// mirroring the shape hooks/useCallSession.ts's CallState actually returns.
-// Harmless to the other tests in this file: neither reaches "in-room" (both
-// stop in the green room), so nothing here observes call.status/peers/bus.
+// Several tests below reach the "in-room" stage (the podcast panel, the
+// copy-fail notice), which the real useCallSession hook would drive over an
+// actual WebSocket (jsdom has none) — stub it to a steady "connected" state
+// with no peers, mirroring the shape hooks/useCallSession.ts's CallState
+// actually returns. Tests that stay in the green room never observe
+// call.status/peers/bus, so the stub is harmless to them.
 vi.mock("@/hooks/useCallSession", () => ({
   useCallSession: () => ({
     status: "connected",

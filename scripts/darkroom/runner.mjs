@@ -1,5 +1,5 @@
-// Injectable ffmpeg process runner — the `server/src/studio/runner.ts` idiom
-// ported to plain Node ESM. Every downstream module takes the runner
+// Injectable ffmpeg process runner — an injectable runner in plain Node ESM (the server
+// copy was retired 2026-12; this is now the only copy). Every downstream module takes the runner
 // returned here as a PARAMETER (never imports this module directly), so
 // unit tests substitute a fake and only the e2e exercises a real binary.
 //

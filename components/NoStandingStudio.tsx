@@ -1,16 +1,11 @@
 // Studio Home — the dormant half of "Standing Orders". Renders in the same
-// slot as components/StandingOrders.tsx when the host has NOT pinned a room.
+// slot as components/StandingOrders.tsx when this browser holds a studio pass
+// but has no pinned studio room.
 //
-// Why this exists (2026-08-05 review, defect 2): the pin was reachable only
-// from a green room, which is reachable only from an invite link, and /studio
-// — the page that hosts the result — said nothing about the feature until
-// after you had already used it. A closed loop with no entrance; the host who
-// BUILT it could not remember what it did. This card is the entrance.
-//
-// Explanatory only, deliberately: pinning genuinely cannot be done from this
-// page (it needs a room, which does not exist yet), so a call-to-action here
-// would have nowhere to go. It names the exact green-room wording instead, so
-// the instruction matches the label the host will actually see.
+// A studio room is pinned only by redeeming a studio invite, and a pass with
+// no room means the pin was released or never made on this browser. There is
+// nothing to do from this page, so the card says what is missing and where it
+// comes from: a new studio invite.
 
 export default function NoStandingStudio() {
   return (
@@ -25,12 +20,7 @@ export default function NoStandingStudio() {
       </h2>
 
       <p className="mt-4 font-body text-ink-soft">
-        Pin a room as your standing studio and it waits for you here — walk back in from this page
-        any time, with no invite link to dig up.
-      </p>
-
-      <p className="mt-3 font-body text-sm italic text-ink-soft">
-        From any room&rsquo;s green room, choose &ldquo;Make this my standing studio.&rdquo;
+        Your studio pass is here, but this browser has no studio room. Ask for a new studio invite.
       </p>
     </section>
   );

@@ -1,24 +1,11 @@
-// Studio-parity enhancement chain + measured (two-pass) loudnorm + mix
-// builders. This is the pinned parity surface (see the plan's Global
-// Constraints "Parity invariant"): `chainFilter` and the constant embedded
-// in `LOUDNORM_TARGET` must be byte-for-byte what the Studio path
-// (`server/src/studio/ffmpegArgs.ts`) uses for a stem's enhancement chain.
+// Enhancement chain + measured (two-pass) loudnorm + mix builders.
+// `chainFilter` and `LOUDNORM_TARGET` are the pinned surface for a stem's
+// enhancement chain. The server copy of this chain (ffmpegArgs.ts) was
+// retired 2026-12, so this file is now the only copy.
 //
-// `LOUDNORM_TARGET` is a module-private (non-exported) const over there, so
-// it can't be pinned by a live import directly — __tests__/darkroom-chain.
-// test.ts pins it two ways instead: (1) a live-import parity check on the
-// exported `measureArgs`, whose -af string embeds this constant character-
-// for-character, and (2) a source-text extraction of the literal from
-// ffmpegArgs.ts. Both must stay in lockstep with this file (D20).
-//
-// server/src/studio/ffmpegArgs.ts's own `applyArgs` carries only four
-// measured_* fields (I, TP, LRA, thresh) — no `offset=`. That's a property
-// of the Studio's single-pass voice-note flow, not part of the pinned
-// parity invariant (which is scoped to the chain + LOUDNORM_TARGET only).
-// The darkroom's own measured-apply format below follows the brief's
-// interface spec and ffmpeg's documented two-pass loudnorm usage, which
-// does carry `offset=` (from the measured `target_offset`) — a superset,
-// not a mismatch, of what the Studio does.
+// The measured-apply format below carries all five measured_* values,
+// including `offset=` (from the measured `target_offset`), which follows
+// ffmpeg's documented two-pass loudnorm usage.
 import { DarkroomError } from "./errors.mjs";
 
 export const LOUDNORM_TARGET = "loudnorm=I=-16:TP=-1.5:LRA=11";
@@ -26,11 +13,10 @@ export const LOUDNORM_TARGET = "loudnorm=I=-16:TP=-1.5:LRA=11";
 // The darkroom reassembles and enhances parts received from the remote peer,
 // so its inputs are semi-untrusted. ffmpeg auto-detects format from content and
 // some demuxers can open external file://,http:// resources — pin every input
-// pass to local file + pipe only. Mirrors server ffmpegArgs.ts (S6 F1) and
-// keeps the measure-pass argv parity with server.measureArgs intact.
+// pass to local file + pipe only.
 const INPUT_PROTOCOLS = ["-protocol_whitelist", "file,pipe"];
 
-/** Character-identical to server/src/studio/ffmpegArgs.ts chainFilter(). */
+/** The enhancement chain for a stem, given the path to the denoise model. */
 export function chainFilter(model) {
   return [
     "highpass=f=80",
@@ -80,8 +66,7 @@ function parseLoudnormStderr(stderr) {
 /**
  * measureStem(runner, input, model, extraFilter?) → Promise<Measurement>
  *
- * Argv mirrors server's measureArgs (ffmpegArgs.ts:19-25) exactly when
- * extraFilter is absent; extraFilter (the remote drift filter, e.g.
+ * extraFilter (the remote drift filter, e.g.
  * `asetrate=...,aresample=...`) is PREPENDED to the chain when present.
  */
 export async function measureStem(runner, input, model, extraFilter) {
@@ -94,7 +79,7 @@ export async function measureStem(runner, input, model, extraFilter) {
 /**
  * applyStemArgs(input, model, m, out, extraFilter?) → string[]
  *
- * Mirrors server's applyArgs (ffmpegArgs.ts:27-35) shape: chain + measured
+ * Shape: chain + measured
  * loudnorm + aac 192k/48k output. Carries all five measured_* values
  * (including `offset=` from `target_offset`) plus `linear=true`.
  */

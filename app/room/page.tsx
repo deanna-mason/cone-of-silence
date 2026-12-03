@@ -306,9 +306,8 @@ export default function RoomPage() {
     } catch {
       // clipboard blocked — CallControls' own button only knows "Copy
       // Invite"/"Link Secured ✓" (it's a component owned elsewhere), so the
-      // visible signal lives here instead: the same role="alert" idiom this
-      // file's sibling page (app/studio/page.tsx's uploadError/listError)
-      // already uses for a failure the user needs to notice and act on.
+      // visible signal lives here instead: a role="alert" notice, for a
+      // failure the user needs to notice and act on.
       setCopyFailed(true);
       window.setTimeout(() => setCopyFailed(false), 2000);
     }
