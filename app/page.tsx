@@ -29,6 +29,21 @@ import {
 
 const noServerSnapshot = () => null;
 
+// The invite is single-use and the fragment is scrubbed only after redeem
+// resolves, so a re-run of the mount effect (React StrictMode) must await the
+// SAME in-flight redeem instead of burning the invite a second time.
+type RedeemResult = Awaited<ReturnType<typeof redeemStudioInvite>>;
+const redeemsInFlight = new Map<string, Promise<RedeemResult>>();
+
+function redeemOnce(invite: string): Promise<RedeemResult> {
+  let inFlight = redeemsInFlight.get(invite);
+  if (!inFlight) {
+    inFlight = redeemStudioInvite(invite).finally(() => redeemsInFlight.delete(invite));
+    redeemsInFlight.set(invite, inFlight);
+  }
+  return inFlight;
+}
+
 export default function LobbyPage() {
   const [clearance, setClearance] = useState<Clearance>({ state: "none" });
   const [inviteError, setInviteError] = useState<string | null>(null);
@@ -44,7 +59,7 @@ export default function LobbyPage() {
     if (studioInvite) {
       // Single-use: redeem for a durable pass. Room keys stay local (fragment
       // only) and are pinned only after a successful redeem.
-      void redeemStudioInvite(studioInvite.invite).then((result) => {
+      void redeemOnce(studioInvite.invite).then((result) => {
         if (result.ok) {
           storeStudioPass(result.pass);
           pinStudioRoom(studioInvite.room);

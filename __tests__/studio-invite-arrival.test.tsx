@@ -1,4 +1,5 @@
 // Lobby arrival via a one-time studio invite: #studio=<t>&r=<id>&s=<secret>.
+import { StrictMode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import LobbyPage from "@/app/page";
@@ -38,6 +39,7 @@ afterEach(cleanup);
 beforeEach(() => {
   localStorage.clear();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   stubLocation(HASH);
 });
 
@@ -76,4 +78,24 @@ test("an unreachable server keeps the hash so a reload can retry", async () => {
   expect(localStorage.getItem("cos-studio-room")).toBeNull();
   expect(replace).not.toHaveBeenCalled();
   await waitFor(() => expect(window.location.hash).toBe(HASH));
+});
+
+test("under StrictMode the single-use invite is redeemed exactly once", async () => {
+  mockFetch((url) =>
+    url.includes("/tokens/redeem")
+      ? { status: 201, body: { token: PASS } }
+      : { status: 200, body: { valid: true } },
+  );
+  render(
+    <StrictMode>
+      <LobbyPage />
+    </StrictMode>,
+  );
+  await screen.findByRole("button", { name: /enter studio/i });
+  const redeems = vi
+    .mocked(fetch)
+    .mock.calls.filter(([url]) => String(url).includes("/tokens/redeem"));
+  expect(redeems).toHaveLength(1);
+  expect(localStorage.getItem("cos-studio-token")).toBe(PASS);
+  expect(screen.queryByText(/already been used/i)).toBeNull();
 });
