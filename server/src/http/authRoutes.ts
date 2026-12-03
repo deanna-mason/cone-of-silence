@@ -71,7 +71,7 @@ export function createAuthRouter(accounts: AccountStore, tokens: TokenStore): Ro
         return;
       }
       // Peek before burning so a taken username doesn't waste the token.
-      const peek = await tokens.verify(token, { touch: false, kind: "signup" });
+      const peek = await tokens.verify(token, { touch: false, kind: "studio-invite" });
       if (!peek.ok) {
         signupFailures.recordFailure(key);
         res.status(401).json({ error: "denied" });

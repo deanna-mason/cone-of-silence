@@ -13,7 +13,7 @@ export async function signupAndLogin(
   username: string,
   password = "opensesame",
 ): Promise<string> {
-  const { token } = await store.mint(username, "signup");
+  const { token } = await store.mint(username, "studio-invite");
   const res = await request(app)
     .post("/auth/signup")
     .send({ token, username, password });

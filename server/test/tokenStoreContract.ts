@@ -105,15 +105,15 @@ export function runTokenStoreContract(
 
     it("verify rejects a kind mismatch as invalid", async () => {
       const store = await makeStore();
-      const { token } = await store.mint(`${prefix}signup-tok`, "signup");
+      const { token } = await store.mint(`${prefix}invite-tok`, "studio-invite");
       expect(await store.verify(token)).toEqual({ ok: false, reason: "invalid" });
-      const ok = await store.verify(token, { kind: "signup", touch: false });
+      const ok = await store.verify(token, { kind: "studio-invite", touch: false });
       expect(ok.ok).toBe(true);
     });
 
-    it("redeem burns a signup token exactly once", async () => {
+    it("redeem burns a studio-invite token exactly once", async () => {
       const store = await makeStore();
-      const { token, grant } = await store.mint(`${prefix}one-shot`, "signup");
+      const { token, grant } = await store.mint(`${prefix}one-shot`, "studio-invite");
       const first = await store.redeem(token);
       expect(first.ok).toBe(true);
       const second = await store.redeem(token);
@@ -124,7 +124,7 @@ export function runTokenStoreContract(
 
     it("redeem refuses room-creation tokens", async () => {
       const store = await makeStore();
-      const { token } = await store.mint(`${prefix}not-signup`);
+      const { token } = await store.mint(`${prefix}not-invite`);
       expect(await store.redeem(token)).toEqual({ ok: false, reason: "invalid" });
     });
   });

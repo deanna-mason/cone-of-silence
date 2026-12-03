@@ -43,9 +43,9 @@ describe("admin CRUD", () => {
     const res = await request(app)
       .post("/admin/tokens")
       .set(auth)
-      .send({ label: "invite", kind: "signup" });
+      .send({ label: "invite", kind: "studio-invite" });
     expect(res.status).toBe(201);
-    expect(res.body.grant.kind).toBe("signup");
+    expect(res.body.grant.kind).toBe("studio-invite");
   });
 
   it("rejects a bogus kind with 400", async () => {

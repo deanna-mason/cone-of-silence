@@ -91,7 +91,7 @@ export class SupabaseTokenStore implements TokenStore {
 
   async verify(
     token: string,
-    opts?: { touch?: boolean; kind?: TokenKind },
+    opts?: { touch?: boolean; kind?: TokenKind | readonly TokenKind[] },
   ): Promise<VerifyResult> {
     const { data, error } = await this.db
       .from("creation_tokens")
@@ -101,7 +101,7 @@ export class SupabaseTokenStore implements TokenStore {
     if (error) this.fail("verify", error.message);
     if (!data) return { ok: false, reason: "invalid" };
     if (data.revoked_at) return { ok: false, reason: "revoked" };
-    if (data.kind !== (opts?.kind ?? "room-creation")) return { ok: false, reason: "invalid" };
+    if (![opts?.kind ?? "room-creation"].flat().includes(data.kind)) return { ok: false, reason: "invalid" };
     if (opts?.touch !== false) {
       const touched = await this.updateRow(data.id, {
         last_used_at: new Date().toISOString(),
@@ -133,7 +133,7 @@ export class SupabaseTokenStore implements TokenStore {
       .eq("token_hash", hashToken(token))
       .maybeSingle<TokenRow>();
     if (error) this.fail("redeem", error.message);
-    if (!row || row.kind !== "signup") return { ok: false, reason: "invalid" };
+    if (!row || row.kind !== "studio-invite") return { ok: false, reason: "invalid" };
     if (row.revoked_at) return { ok: false, reason: "revoked" };
     const now = new Date().toISOString();
     const { data: won, error: updErr } = await this.db

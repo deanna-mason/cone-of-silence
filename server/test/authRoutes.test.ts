@@ -34,7 +34,7 @@ describe("auth routes", () => {
   });
 
   async function signupToken(): Promise<string> {
-    const { token } = await ctx.store.mint("invitee", "signup");
+    const { token } = await ctx.store.mint("invitee", "studio-invite");
     return token;
   }
 
