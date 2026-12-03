@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Bebas_Neue, Special_Elite, Spectral } from "next/font/google";
 import "./globals.css";
+import Link from "next/link";
 import NavBar from "@/components/NavBar";
 import { THEME_NO_FLASH_SCRIPT } from "@/lib/theme";
 
@@ -72,7 +73,10 @@ export default function RootLayout({
         <main className="mx-auto w-full max-w-3xl flex-1 px-6 py-12">{children}</main>
         <footer className="kicker mx-auto w-full max-w-3xl px-6 py-8 text-center text-ink-soft">
           <span className="hairline block border-t pt-3">
-            Cone of Silence · Property of the Bureau · Destroy after reading
+            Cone of Silence · Property of the Bureau · Destroy after reading ·{" "}
+            <Link href="/privacy" className="underline underline-offset-2 hover:text-ink">
+              Privacy
+            </Link>
           </span>
         </footer>
       </body>
