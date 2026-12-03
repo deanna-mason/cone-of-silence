@@ -78,12 +78,11 @@ export default function GrantsTable({
         <table className="w-full text-left font-type text-sm">
           <thead>
             <tr className="kicker text-ink-soft">
-              <th className="pb-2">Label</th>
-              {showKind && <th className="pb-2">Kind</th>}
-              <th className="pb-2">Issued</th>
-              <th className="pb-2">Last Used</th>
-              <th className="pb-2">Status</th>
-              <th className="pb-2">Actions</th>
+              <th className="whitespace-nowrap py-0 pb-2 pr-4 last:pr-0">Label</th>
+              <th className="whitespace-nowrap py-0 pb-2 pr-4 last:pr-0">Issued</th>
+              <th className="whitespace-nowrap py-0 pb-2 pr-4 last:pr-0">Last Used</th>
+              <th className="whitespace-nowrap py-0 pb-2 pr-4 last:pr-0">Status</th>
+              <th className="whitespace-nowrap py-0 pb-2 pr-4 last:pr-0">Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -91,7 +90,7 @@ export default function GrantsTable({
               const used = isUsedInvite(g);
               return (
                 <tr key={g.id} className="border-t border-ink-faint/20">
-                  <td className="py-2 text-ink">
+                  <td className="py-2 pr-4 text-ink">
                     {editingId === g.id ? (
                       <input
                         autoFocus
@@ -107,23 +106,28 @@ export default function GrantsTable({
                     ) : (
                       g.label
                     )}
-                  </td>
-                  {showKind && (
-                    <td className="py-2">
-                      <span className="kicker text-ink-soft">
+                    {showKind && (
+                      <span className="kicker block text-ink-soft">
                         {KIND_LABEL[g.kind]}
                       </span>
-                    </td>
-                  )}
-                  <td className="py-2 text-ink-soft">
+                    )}
+                  </td>
+                  <td className="whitespace-nowrap py-2 pr-4 text-ink-soft">
                     {new Date(g.createdAt).toLocaleDateString()}
                   </td>
-                  <td className="py-2 text-ink-soft">
+                  <td
+                    className="whitespace-nowrap py-2 pr-4 text-ink-soft"
+                    title={
+                      g.lastUsedAt
+                        ? new Date(g.lastUsedAt).toLocaleString()
+                        : undefined
+                    }
+                  >
                     {g.lastUsedAt
-                      ? new Date(g.lastUsedAt).toLocaleString()
+                      ? new Date(g.lastUsedAt).toLocaleDateString()
                       : "never"}
                   </td>
-                  <td className="py-2">
+                  <td className="whitespace-nowrap py-2 pr-4">
                     {used ? (
                       <span className="kicker text-ink-soft">USED</span>
                     ) : g.revokedAt ? (
@@ -135,7 +139,7 @@ export default function GrantsTable({
                     )}
                   </td>
                   <td className="py-2">
-                    <span className="flex gap-3">
+                    <span className="flex gap-3 whitespace-nowrap">
                       <button
                         type="button"
                         disabled={busy}
@@ -197,7 +201,7 @@ export default function GrantsTable({
             {grants.length === 0 && (
               <tr>
                 <td
-                  colSpan={showKind ? 6 : 5}
+                  colSpan={5}
                   className="py-6 text-center font-body italic text-ink-soft"
                 >
                   {empty}
