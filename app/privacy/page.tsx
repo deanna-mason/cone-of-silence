@@ -74,11 +74,14 @@ export default function PrivacyPage() {
         />
         <p>
           It also keeps a file of access tokens: each one as a hash (not the token itself) with
-          a label, when it was made, when it was last used and whether it was revoked, plus a log
-          of when tokens are issued, renamed, revoked, restored or redeemed.
+          its type, a label, when it was made, when it was last used and whether it was revoked,
+          plus a log of when tokens are issued, renamed (the old and new label are both kept),
+          revoked, restored or redeemed.
         </p>
         <p>
-          The companies that host the app may keep standard request logs, as any web host does.
+          The call relay on our server writes a system log that includes IP addresses and how
+          much traffic it relayed. The companies that host the app may also keep standard
+          request logs, as any web host does.
         </p>
       </Section>
 
@@ -87,14 +90,15 @@ export default function PrivacyPage() {
           items={[
             "your access tokens (host token, studio pass), and the studio room keys",
             "the studio name, your take label, and the time you last convened the studio",
-            "your DAY or NIGHT theme choice",
+            "your DAY or NIGHT theme choice, and the ID of your most recent take",
             "for the current tab only: the room keys of the call you are in, your camera and microphone choice, and the admin secret if you use the admin page",
             "podcast takes, saved as files in a folder you choose on your device. The browser remembers that folder, nothing more",
           ]}
         />
         <p>
-          None of this is sent to the server, except an access token when it is checked.
-          Clearing this site&rsquo;s data in your browser removes it; takes in your folder stay
+          The secret part of your room keys never leaves your browser. The room ID, your
+          access tokens, and (on the admin page) the admin secret are sent only to connect you
+          or to be checked. Clearing this site&rsquo;s data in your browser removes it; takes in your folder stay
           until you delete them.
         </p>
       </Section>
