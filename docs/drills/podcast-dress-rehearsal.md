@@ -18,7 +18,7 @@
 
 Re-run after Task 10 lands, and before any future recorder change ships. Two
 Macs, two real rigs (camera + mic, Continuity Camera included), both hosts
-logged in. Run this after `node e2e/phase5a-e2e.js` passes twice headless —
+hold studio passes. Run this after `node e2e/phase5a-e2e.js` passes twice headless —
 this is the human half of the same acceptance.
 
 ## Pre-take checklist

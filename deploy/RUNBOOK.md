@@ -74,12 +74,19 @@ apex 308-redirects to it. Both origins are in ALLOWED_ORIGINS.
 bash deploy/deploy.sh 143.110.227.84
 ```
 
+Before every deploy, check `TOKEN_FILE` is set in `/opt/cone-of-silence/server/.env`
+and points at `/opt/cone-of-silence/data/tokens.json` (see "The token file").
+
 ## The token file
 
 All server state is `/opt/cone-of-silence/data/tokens.json` (owner `cos`; the server keeps it mode 600 in a 700
 directory): hashed tokens and their event log, no plaintext tokens, no content.
 Back it up before risky changes: `cp tokens.json tokens.json.bak`. Losing it
-revokes everyone (hosts and studio guests need new tokens). Rooms live in
+revokes everyone (hosts and studio guests need new tokens). A lost or
+mis-pathed `tokens.json` (e.g. `TOKEN_FILE` unset, so the server starts on an
+empty file elsewhere) makes every pass and host token verify as inactive, and
+every browser then burns its pass AND unpins the studio on its next lobby
+visit, Deanna's included. Check `TOKEN_FILE` is set before any deploy. Rooms live in
 memory only, so a restart drops live calls.
 
 ## TURN verification
@@ -107,7 +114,8 @@ Episode exchange over a relayed call moves ~3 GB through coturn per episode (DTL
 - [ ] Edit `/opt/cone-of-silence/server/.env`: remove `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `TOKEN_STORE`, `UPLOAD_DIR`, `RNNOISE_MODEL`; add `TOKEN_FILE=/opt/cone-of-silence/data/tokens.json`. Create the data dir: `install -d -m 700 -o cos -g cos /opt/cone-of-silence/data`.
 - [ ] Run `deploy.sh` (restarts the server).
 - [ ] Verify (step 6 above) and check `journalctl -u cone-server -n 5`.
-- [ ] Only now mint on /admin: a host token for Deanna, set up the studio and mint its studio pass, and Lily's invite. Old tokens do not carry over, and tokens minted before `TOKEN_FILE` is set would land in a different file.
+- [ ] Merge the PR to `main` so Vercel deploys the new frontend. The old site's login is dead until then, so do this within minutes of the server verify above.
+- [ ] Only now mint on /admin: a host token for Deanna, and Lily's invite. In Deanna's browser (studio already pinned, no pass yet) use **Get a pass for this browser** in the Studio section, NOT **Set up a studio**: that replaces the studio and everyone would need re-inviting. Old tokens do not carry over, and tokens minted before `TOKEN_FILE` is set would land in a different file.
 - [ ] Remove the old keepalive and data: `rm -f /etc/cron.d/cos-keepalive /opt/cone-of-silence/keepalive.sh`; `rm -rf /opt/cone-of-silence/uploads /opt/cone-of-silence/models`; `apt-get remove ffmpeg`.
 - [ ] Last: pause or delete the Supabase project, and drop its keys from the password manager.
 

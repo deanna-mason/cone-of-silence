@@ -209,7 +209,7 @@ async function newHostPage(browser, codename) {
 // Remote tiles are every figure except the self tile ("You") and the empty
 // seat, whose caption is the invite instruction ("Copy Invite to fill this
 // seat"). NOTE this departs from phase2-e2e.js's
-// `/^Agent \d$/` label filter: here A and B are both logged in, so once the
+// `/^Agent \d$/` label filter: here A and B both hold studio passes, so once the
 // podcast hello handshake completes (fast — rides the data channel's rising
 // edge) a two-peer remote tile's label swaps from "Agent 2" to the peer's
 // CODENAME (app/room/page.tsx), which that regex would no longer match.

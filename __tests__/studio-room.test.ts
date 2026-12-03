@@ -1,4 +1,4 @@
-// Studio-home pin (flow B): the standing podcast room a logged-in host returns
+// Studio-home pin (flow B): the standing podcast room a studio-pass holder returns
 // to. RoomKeys live in localStorage under `cos-studio-room`, TOKEN_RE-validated
 // on read (garbage tolerated → null), mirroring lib/createToken.ts. The E2EE
 // secret it carries never reaches any server.
@@ -116,7 +116,7 @@ describe("last convened", () => {
 // and last-convened stamp alongside the room, but pinStudioRoom() did not — so
 // replacing your standing studio left the OLD studio's name and "Last convened"
 // stamp attached to the NEW room. Fixed at the store so it holds for every
-// caller (green room AND the account page's first-run invite path), not just
+// caller (green room AND the lobby's studio-invite arrival path), not just
 // whichever surface remembered to clean up.
 describe("name and stamp follow the room", () => {
   it("pinning a DIFFERENT room clears the previous studio's name and stamp", () => {

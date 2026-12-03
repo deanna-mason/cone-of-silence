@@ -12,14 +12,15 @@ import type { NextConfig } from "next";
 //     'unsafe-eval' in prod: no client WebAssembly, no eval; the E2EE worker is
 //     a bundled ES module (lib/webrtc/e2ee.worker.ts).
 //   - style-src 'unsafe-inline': next/font/google injects inline @font-face
-//     <style>, plus React inline style={{}} attributes (e.g. VideoTile,
-//     RecordingRow).
+//     <style>, plus React inline style={{}} attributes (e.g. VideoTile).
 //   - img-src data: — the SVG seal is a data:image/svg+xml url() in
 //     app/globals.css; blob: — waveform.png is fetched then rendered via
-//     URL.createObjectURL (components/RecordingRow.tsx).
+//     URL.createObjectURL. (No known user of blob: images remains
+//     since the old recordings list was removed; kept as-is, do not tighten
+//     without checking.)
 //   - font-src 'self': next/font/google self-hosts woff2 under /_next/static/media.
 //   - media-src blob:: recorded audio/video plays back from
-//     URL.createObjectURL blobs (RecordingRow <audio>, take/episode playback);
+//     URL.createObjectURL blobs (take/episode playback);
 //     MediaRecorder output (lib/podcast/recorder.ts). Live tiles use srcObject
 //     MediaStream, which CSP does not gate.
 //   - worker-src 'self' blob:: E2EE worker via

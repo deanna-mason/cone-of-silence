@@ -8,7 +8,7 @@ const LOCKOUT_MS = 60_000;
 
 export function createVerifyRouter(store: TokenStore): Router {
   const router = Router();
-  // IP-keyed lockout with /auth/login's thresholds and 429 body: this route is
+  // IP-keyed lockout (5 failures, 429 body): this route is
   // unauthenticated by design, so without it the 22-char token space can be
   // hammered from one address at line rate.
   const failures = new Lockout(MAX_FAILURES, LOCKOUT_MS);

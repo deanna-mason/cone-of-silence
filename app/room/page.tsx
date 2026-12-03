@@ -14,7 +14,7 @@ import DevicePicker from "@/components/DevicePicker";
 import InCallDeviceBar from "@/components/InCallDeviceBar";
 
 // The podcast deck (recorder, Tape Vault, exchange, tone marks) is a heavy
-// slice only two logged-in hosts ever use — code-split it so guests and plain
+// slice only two studio-pass hosts ever use — code-split it so guests and plain
 // callers never download it. next/dynamic = React.lazy + Suspense; the `loading`
 // fallback genuinely renders while the chunk arrives (sized to the panel's row
 // to avoid layout shift).

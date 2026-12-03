@@ -71,7 +71,7 @@ function writeLastTakeId(takeId: string): void {
 // right after hydration — the same "blank on the server, real on the client"
 // contract the old effect had. Neither store has a native change event: the
 // no-op subscribe preserves the old "read once, then follow React's own
-// render schedule" behavior (same idiom as app/account and app/studio).
+// render schedule" behavior (same idiom as app/studio).
 // Both snapshots are primitives (string | null), so they are referentially
 // stable by value. "My codename" is the host's local take label
 // (lib/takeLabel), which has its own subscription.
@@ -145,7 +145,7 @@ export interface PodcastTake {
 }
 
 export interface PodcastTakeArgs {
-  /** logged-in && in-room — false means the hook holds no resources at all. */
+  /** studio-pass holder && in-room — false means the hook holds no resources at all. */
   enabled: boolean;
   bus: CallBus;
   /** Data channel availability. The hello announcement rides its rising edge:

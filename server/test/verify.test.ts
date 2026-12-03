@@ -77,10 +77,9 @@ describe("POST /tokens/verify", () => {
     expect(missing.body).toEqual({ valid: false, reason: "invalid" });
   });
 
-  it("locks out repeated failed probes from one IP after 5 tries, mirroring login's lockout", async () => {
+  it("locks out repeated failed probes from one IP after 5 tries", async () => {
     // Unauthenticated credential oracle: without a limiter, the 22-char token
-    // space can be hammered from one IP at line rate. Same thresholds and 429
-    // body as /auth/login.
+    // space can be hammered from one IP at line rate. Locks out with a 429 body.
     const { app } = await setup();
     const bogus = "a".repeat(22);
     for (let i = 0; i < 5; i++) {
@@ -121,7 +120,6 @@ describe("POST /tokens/verify", () => {
       restore: async () => { throw new StoreUnavailableError("db down"); },
       purge: async () => { throw new StoreUnavailableError("db down"); },
     };
-    const brokenUploadDir = await mkdtemp(join(tmpdir(), "cos-verify-broken-uploads-"));
     const app = createApp({
       store: broken,
       adminSecret: "s".repeat(32),

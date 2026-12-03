@@ -390,7 +390,7 @@ sends to a server. The pinned Studio room (§4) keeps its convenience state
 **client-side only**. **The threat model in §1–§2 is unchanged.**
 
 **Lost device.** There is no server copy to recover or revoke. Revoking the old
-studio pass stops its holder joining new rooms, but anyone holding the old keys
+studio pass stops its holder opening (creating) new rooms, but anyone holding the old keys
 could still join the old room, so the remedy is new keys: Set up a studio on
 `/admin`, revoke the old passes and unused invites, mint fresh invites (see
 `deploy/RUNBOOK.md`).
