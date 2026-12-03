@@ -16,7 +16,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { PodcastPanelState } from "@/components/PodcastPanel";
 import type { CallBus } from "@/hooks/useCallSession";
-import { getSessionSnapshot } from "@/lib/authApi";
+import { readTakeLabel, subscribeTakeLabel } from "@/lib/takeLabel";
 import { soundKlaxon } from "@/lib/podcast/klaxon";
 import { buildRecordGraph, type RecordGraph } from "@/lib/podcast/recordGraph";
 import { TakeRecorder, type RecorderFault } from "@/lib/podcast/recorder";
@@ -73,15 +73,15 @@ function writeLastTakeId(takeId: string): void {
 // no-op subscribe preserves the old "read once, then follow React's own
 // render schedule" behavior (same idiom as app/account and app/studio).
 // Both snapshots are primitives (string | null), so they are referentially
-// stable by value; the session read goes through authApi's cached
-// getSessionSnapshot rather than getSession (which re-parses per call).
+// stable by value. "My codename" is the host's local take label
+// (lib/takeLabel), which has its own subscription.
 // ---------------------------------------------------------------------
 function noopSubscribe(): () => void {
   return () => {};
 }
 
-function getUsernameSnapshot(): string | null {
-  return getSessionSnapshot()?.username ?? null;
+function getTakeLabelSnapshot(): string | null {
+  return readTakeLabel();
 }
 
 function getNullServerSnapshot(): null {
@@ -207,7 +207,7 @@ export function usePodcastTake(args: PodcastTakeArgs): PodcastTake {
   const [supported] = useState(detectSupport);
   // Auth + last-take probes: SSR-safe client-only reads (see the snapshot
   // helpers above). The vault probe is async and stays an effect below.
-  const username = useSyncExternalStore(noopSubscribe, getUsernameSnapshot, getNullServerSnapshot);
+  const username = useSyncExternalStore(subscribeTakeLabel, getTakeLabelSnapshot, getNullServerSnapshot);
   // readLastTakeId's own try/catch also covers a blocked or corrupt store.
   const storedLastTakeId = useSyncExternalStore(
     noopSubscribe,
