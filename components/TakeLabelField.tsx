@@ -4,11 +4,11 @@
 "use client";
 
 import { useId, useState } from "react";
-import { setTakeLabel } from "@/lib/takeLabel";
+import { readTakeLabel, setTakeLabel } from "@/lib/takeLabel";
 
 export function TakeLabelField({ onSaved }: { onSaved?: () => void }) {
   const id = useId();
-  const [value, setValue] = useState("");
+  const [value, setValue] = useState(() => readTakeLabel() ?? "");
   const [invalid, setInvalid] = useState(false);
 
   function save(e: React.FormEvent) {
