@@ -20,7 +20,8 @@ podcast recording mode. Three parties hold infrastructure:
 - **Vercel** serves the static frontend (Next.js).
 - **A DigitalOcean droplet** runs the signaling WebSocket server and a coturn
   TURN relay (behind a TLS-terminating reverse proxy).
-- **Supabase** stores accounts, sessions, and single-use tokens.
+- **A token file on the droplet** (`TOKEN_FILE`, JSON) holds access tokens as
+  hashes. There are no accounts and no database.
 
 The server is a **trusted postman**. It relays signaling messages and issues
 TURN credentials, but it **never sees plaintext media, the room secret, or any
@@ -164,16 +165,20 @@ signaling server and droplet operator can observe:
   and drops, call duration.
 - **IP addresses** of every participant (signaling connection, and TURN-relayed
   traffic when TURN is used). Rate-limiting/lockout is IP-keyed. The IP the
-  limiter sees is trustworthy: Caddy (v2.11.4, no `trusted_proxies` configured)
-  overwrites any client-supplied `X-Forwarded-For` with the true remote address
-  — verified on the droplet 2026-08-05, alongside `TOKEN_STORE=supabase` in the
-  production env (single-use tokens live in Supabase, not process memory).
+  limiter sees is trustworthy: Caddy (no `trusted_proxies` configured)
+  overwrites any client-supplied `X-Forwarded-For` with the true remote address.
 - **Coarse traffic volume** for relayed streams passing through coturn.
-- **Account metadata** in Supabase — usernames (codenames, zero-PII by design),
-  session and token records.
+- **coturn's syslog**: coturn logs to syslog (`deploy/turnserver.conf`),
+  including client IP addresses and relayed volume. This is a real log on the
+  droplet, outside E2EE's reach, and it is disclosed on `/privacy`.
+- **The token file**: each access token as a hash (never the token), its kind
+  (host token, studio invite, studio pass), label, creation time, last use and
+  whether it is revoked, plus an event log of issue, rename (old and new label
+  both kept), revoke, restore and redeem.
+- Web hosts (Vercel, DigitalOcean) may also keep ordinary request logs.
 
 The server does **not** see: the room `secret`, any derived key, media frames,
-episode bytes, or the content of the encrypted data channel. A server-MITM is
+episode bytes, or the content of the encrypted data channel. There are no accounts. A server-MITM is
 the exact adversary the E2EE exists to neutralize for *content*; it retains the
 metadata above.
 
@@ -181,23 +186,30 @@ metadata above.
 
 ## 4. Client-persistent storage caveats (deliberate, documented)
 
-Three items live in `localStorage`, which is **device-persistent and readable by
-any script running on the origin** (i.e. XSS-readable). This is a deliberate
-architectural choice tied to the bearer model and a cross-origin API on the
-droplet, not an oversight:
+The following live in `localStorage`, which is **device-persistent and
+readable by any script running on the origin** (i.e. XSS-readable). This is a
+deliberate architectural choice tied to the bearer model and a cross-origin API
+on the droplet, not an oversight. It matches what `/privacy` tells users:
 
-- **Bearer session token** (`cos-session`, `lib/authApi.ts`) — stored in
-  `localStorage`, never in a cookie.
-- **Durable room-creation token** (`cos-create-token`, `lib/createToken.ts`) —
-  deliberately durable so clearance outlives a single call; ended only by
-  revocation or burn.
+- **Host token** (`cos-create-token`, `lib/createToken.ts`) — deliberately
+  durable so clearance outlives a single call; ended only by revocation or burn.
+- **Studio pass** (`cos-studio-token`, `lib/studioPass.ts`) — the durable
+  credential a guest gets by redeeming a single-use studio invite. Bearer, like
+  the host token.
 - **Pinned Studio room** (`cos-studio-room`, `lib/studioRoom.ts`) — the standing
-  podcast room a logged-in host returns to. It stores a full `RoomKeys`,
-  **including the room `secret`**, so a room secret is device-persistent and
-  XSS-exfiltratable here. This is a conscious tradeoff: convenience, never
-  authority — the server still gates room creation, and the secret still never
-  reaches any server. It is the one place a room secret lives in the durable
-  storage tier.
+  podcast room. It stores a full `RoomKeys`, **including the room `secret`**, so
+  a room secret is device-persistent and XSS-exfiltratable here. Pinning now
+  requires a studio pass. This is a conscious tradeoff: convenience, never
+  authority — the secret still never reaches any server. It is the one place a
+  room secret lives in the durable storage tier.
+- **Take label** (`cos-take-label`, `lib/takeLabel.ts`), plus the studio name
+  and last-convened time, theme choice and most recent take ID. Low sensitivity.
+
+There is no session token and no cookie: accounts are gone, so `cos-session` no
+longer exists. `sessionStorage` holds only tab-scoped state (the room keys of the
+current call, device choice, and the admin secret on `/admin`). Podcast takes are
+not in browser storage at all: they are files in a folder the user chooses
+(`lib/podcast/vault.ts`); the browser remembers only the folder handle.
 
 **The *live* per-call room secret is not in this tier.** During a call the room
 keys are held in **`sessionStorage`** (`cos-room`, `lib/roomLink.ts`), which is
@@ -296,14 +308,12 @@ squatter invisible and silent (§2), but they still consume a seat.
   requires the unguessable 128-bit `roomId`. It reduces to "a party you already
   invited can grief." No fix; named as an accepted property.
 
-### 5.4 — Signup username-enumeration oracle (accepted, mitigated)
+### 5.4 — Signup username-enumeration oracle (retired)
 
-With a *valid* signup token, `POST /auth/signup` returns 409 "codename taken"
-before burning the token — a username-existence oracle. It is mitigated: it
-requires a valid signup token, every 409 records an IP failure, and the IP is
-locked out after 5 probes for 60s. Login is **not** an oracle (generic `denied`
-for both unknown-user and wrong-password, with an equalizing bcrypt compare
-against a dummy hash). Documented as a known, rate-limited, token-gated oracle.
+Accounts and signup were removed, so this oracle no longer exists. The
+analogous unauthenticated endpoints, `POST /tokens/verify` and
+`POST /tokens/redeem`, are IP-locked-out after 5 failures per 60s and answer
+failures indistinguishably.
 
 ### 5.5 — xfer envelope header AAD gap (accepted — confirmed safe to defer)
 
@@ -336,56 +346,51 @@ is a stated compatibility limit, not a security weakness.
 
 ---
 
-## 6. Found and fixed: ffmpeg untrusted-input protocol whitelist
+## 6. ffmpeg untrusted-input protocol whitelist (historical)
 
-The one High from adversarial review: `ffmpeg` demuxes untrusted uploads and
-auto-detects format from *content*, so a crafted container (concat/hls/subfile/
-image2, etc.) could open `file://`/`http://` resources during processing — a read
-primitive against droplet environment secrets muxed into the served output, or
-SSRF.
-
-**Status: FIXED and deployed.** `-protocol_whitelist file,pipe` is prepended to
-the input on **all** untrusted-input passes — `measureArgs`, `applyArgs`, and
-`waveformArgs` (`server/src/studio/ffmpegArgs.ts`) — pinning ffmpeg to the local
-file plus pipe only, covered by `server/test/ffmpegArgs.test.ts`. The fix is
-live on the processing host. Recorded here as found-and-fixed, not open.
+Earlier versions let users upload recordings that the server processed with
+ffmpeg, which was a read/SSRF primitive until `-protocol_whitelist file,pipe`
+was added. **The upload and server-side ffmpeg feature has been removed**; the
+server no longer accepts uploads or runs ffmpeg, so this finding no longer
+applies. Kept for the record. (The darkroom's ffmpeg runs locally on the
+operator's machine on the operator's own files.)
 
 ---
 
-## 7. Account-tied rooms: considered and rejected
+## 7. Account-tied rooms: considered and rejected (accounts are gone)
 
-A natural feature request is "let my account remember my room so a new device
+Accounts have since been removed entirely, which settles the question below.
+Access is now host tokens and studio passes; a studio invite is **single-use**
+(redeemed once, via `POST /tokens/redeem`, for a durable studio pass), so a
+leaked invite link does not keep working. The reasoning is kept because it still
+explains why the server never stores room keys.
+
+A natural feature request was "let my account remember my room so a new device
 just logs in and enters." We considered three ways to have the server help, and
 rejected all three, because each weakens the trust root that §1–§2 depend on.
-The refusal is deliberate and is the point of this section.
 
 - **(A1) Server stores the room secret.** This is **key escrow**. It breaks the
-  "server never sees the secret" guarantee outright — the server could derive
-  every room key and read all content. Rejected on principle.
+  "server never sees the secret" guarantee outright. Rejected on principle.
 
 - **(A3) Server stores only the `roomId`.** This adds a **new user↔room metadata
-  association the server never held before**, bought for **zero UX gain**: a
-  `roomId` without the `secret` cannot derive any key, so a new device *still*
-  needs an out-of-band secret handoff — identical to the client-only approach,
-  but now with extra server-side linkage to leak. Rejected as
-  metadata-for-nothing.
+  association the server never held before**, for **zero UX gain**: a `roomId`
+  without the `secret` cannot derive any key. Rejected as metadata-for-nothing.
 
 - **(A2) Server stores a client-side-wrapped secret** under a password-derived
-  wrap key. This is the **only principled server option** — the server holds
-  ciphertext it cannot open. But doing it correctly requires adopting a **PAKE
-  (e.g. OPAQUE)** so the password stops being sent to the server for bcrypt
-  (otherwise the server sees the password and can derive the wrap key, collapsing
-  back to A1), **plus** re-wrap-on-password-change and the property that
-  "password reset destroys the wrapped secret." That is real, correct design —
-  and **too large for this timeline**. Named as the **future path**, not adopted.
+  wrap key. The only principled server option, but it needs a PAKE (e.g. OPAQUE)
+  and re-wrap-on-password-change. Too large for this timeline; not adopted.
 
 **Chosen approach: client-only "Studio Home."** The **capability URL itself is
-the device-handoff mechanism**; nothing about a room is stored server-side beyond
-what §3 already lists. The pinned Studio room (§4) keeps its convenience state
-**client-side only** — the room secret never reaches a server. **The threat model
-in §1–§2 is unchanged.** The cost is that a new device needs the invite link
-out-of-band, which is exactly the property a capability-URL system is supposed to
-have.
+the device-handoff mechanism**; the studio invite link carries the room keys in
+its fragment (`#studio=<invite>&r=<roomId>&s=<secret>`), which the browser never
+sends to a server. The pinned Studio room (§4) keeps its convenience state
+**client-side only**. **The threat model in §1–§2 is unchanged.**
+
+**Lost device.** There is no server copy to recover or revoke. Revoking the old
+studio pass stops its holder joining new rooms, but anyone holding the old keys
+could still join the old room, so the remedy is new keys: Set up a studio on
+`/admin`, revoke the old passes and unused invites, mint fresh invites (see
+`deploy/RUNBOOK.md`).
 
 ---
 
@@ -393,10 +398,9 @@ have.
 
 Reported because "nothing exploitable here" is a result: join-proof
 reflection/replay, `encryptFrame` fail-open (none — fail-closed both
-directions), wrong-secret refusal-card logic, cross-user Studio recording access
-(owner-scoping + 404-on-mismatch), admin auth/lockout (constant-time compare,
-per-IP lockout, operator secret required to be ≥16 chars at startup), session
-handling (bearer hashed before lookup, server-side expiry, fail-closed on store
-error), WebSocket Origin/upgrade (allowlisted Origin, 403 on foreign/missing,
+directions), wrong-secret refusal-card logic, admin auth/lockout (constant-time compare,
+per-IP lockout, operator secret required to be ≥16 chars at startup), token
+handling (tokens hashed before lookup, single-use invite burned before a pass is
+minted, fail-closed on store error), WebSocket Origin/upgrade (allowlisted Origin, 403 on foreign/missing,
 128 KiB max payload), and room-create gating (token-required, fail-closed). No
 bypass found in the E2EE core.

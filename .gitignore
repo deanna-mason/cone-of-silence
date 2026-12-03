@@ -29,7 +29,6 @@
 /server/data
 /server/.env
 /server/models
-supabase/.temp
 
 # debug
 npm-debug.log*

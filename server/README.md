@@ -1,52 +1,38 @@
-# Cone of Silence — server tier
+# Cone of Silence — server
 
-One Node process serving both the trusted-tier HTTP API (Express: admin CRUD,
-`POST /tokens/verify`, account auth, and the recording studio) and the
-WebSocket signaling endpoint (`/ws`, protocol v1 — types in
-`../lib/webrtc/protocol.ts`). Rooms live in memory only; the creation-token
-store, accounts, and recordings are Supabase-backed persistence.
+One Node process: Express HTTP API plus the WebSocket signaling endpoint
+(`/ws`, protocol in `../lib/webrtc/protocol.ts`). Rooms live in memory. The
+only state on disk is a JSON file of hashed access tokens (`TOKEN_FILE`).
 
-## API surface
+## API
 
 | Route | Meaning |
 | --- | --- |
-| `POST /admin/tokens`, `GET /admin/tokens`, `PATCH /admin/tokens/:id`, `DELETE /admin/tokens/:id` | creation-token CRUD (bearer `ADMIN_SECRET`) |
-| `POST /tokens/verify` | room-creation token check used by the frontend lobby |
-| `POST /auth/signup`, `POST /auth/login`, `POST /auth/logout`, `GET /auth/me` | account auth; signup burns a `kind:"signup"` token, login/me/logout use a bearer session token |
-| `POST /studio/recordings`, `GET /studio/recordings`, `GET /studio/recordings/:id`, `GET /studio/recordings/:id/enhanced.m4a`, `GET /studio/recordings/:id/waveform.png`, `DELETE /studio/recordings/:id` | upload + manage recordings; requires a bearer session token; upload accepts mp3/m4a/wav/aac/flac/ogg/webm/mp4/mov/mkv up to 1 GiB and kicks the background job runner, which measures loudness, runs the `arnndn` noise-reduction pass, and renders a waveform PNG |
+| `POST /tokens/verify` | check a `room-creation` or `studio` token |
+| `POST /tokens/redeem` | swap a single-use `studio-invite` for a `studio` pass |
+| `GET/POST/PATCH/DELETE /admin/tokens[/:id]` | mint, list, relabel, revoke, purge (bearer `ADMIN_SECRET`) |
+| `WS /ws` | call signaling |
 
-## Dev workflow (two terminals)
+## Dev
 
-    # terminal 1 — frontend (repo root)
-    npm run dev            # Next.js on http://localhost:3000
+    cd server && cp env.example .env && npm i && npm run dev   # :8787
+    npm run dev                                                # repo root, :3000
 
-    # terminal 2 — this server
-    cd server && npm run dev   # http + ws on :8787, reads .env
+Mint a host token on `/admin`, then open the lobby with `#create=<token>`.
 
-Room creation needs a creation token in the browser's localStorage — mint one
-via the /admin page (or `POST /admin/tokens` with the bearer ADMIN_SECRET) and
-open the lobby with `#create=<token>` once.
-
-## Environment (`server/.env`, gitignored)
+## Environment (`server/.env`)
 
 | Var | Meaning |
 | --- | --- |
-| `PORT` | default 8787 |
-| `ADMIN_SECRET` | 16+ chars; bearer secret for `/admin/*` (required) |
-| `ALLOWED_ORIGINS` | comma-separated; CORS + ws Origin allowlist (default `http://localhost:3000`) |
-| `TOKEN_STORE` | `file` (default) or `supabase` — the creation-token store only |
-| `TOKEN_FILE` | file-store path (default `data/tokens.json`) |
-| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | **always required** — accounts + studio (recordings) are Supabase-backed regardless of `TOKEN_STORE` |
-| `UPLOAD_DIR` | where uploaded/processed recording files + waveforms live on disk (default `data/uploads`) |
-| `RNNOISE_MODEL` | path to the RNNoise model consumed by ffmpeg's `arnndn` filter (default `models/std.rnnn`); the model binary is gitignored — copy it in locally, the box provisions it |
-| `TURN_SECRET`, `TURN_URLS`, `TURN_TTL_SECONDS` | optional TURN relay for calls on hostile networks; `turnConfigFromEnv` requires `TURN_SECRET`+`TURN_URLS` together (both set or both unset, unset means STUN-only), while `TURN_TTL_SECONDS` is independently optional (default 43200s / 12h) |
+| `ADMIN_SECRET` | 16+ chars; required |
+| `TOKEN_FILE` | token store path (default `data/tokens.json`) |
+| `ALLOWED_ORIGINS` | comma-separated CORS and ws origins (default `http://localhost:3000`) |
+| `PORT`, `HOST` | default 8787, all interfaces |
+| `TURN_SECRET`, `TURN_URLS`, `TURN_TTL_SECONDS` | optional TURN; secret and URLs together, TTL default 12h |
 
-Frontend env (repo root, see `env.example`): `NEXT_PUBLIC_API_URL` (default
-`http://localhost:8787`), `NEXT_PUBLIC_SIGNALING_URL` (default
-`ws://localhost:8787/ws`), and `NEXT_PUBLIC_STUN_URL` (default
-`stun:stun.l.google.com:19302`).
+Frontend env is in the root `env.example`.
 
 ## Tests
 
-    npm test           # vitest
+    npm test
     npm run typecheck

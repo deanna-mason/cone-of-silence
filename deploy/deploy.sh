@@ -7,12 +7,11 @@ REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 
 # Server package + the shared protocol types it imports from ../../../lib/.
 rsync -az --delete \
-  --exclude node_modules --exclude data --exclude .env --exclude models \
+  --exclude node_modules --exclude data --exclude .env \
   "$REPO_ROOT/server/" root@"$HOST":/tmp/cos-server/
 rsync -az \
   "$REPO_ROOT/lib/webrtc/protocol.ts" root@"$HOST":/tmp/cos-protocol.ts
 rsync -az "$REPO_ROOT/deploy/turnserver.conf" root@"$HOST":/tmp/cos-turnserver.conf
-rsync -az "$REPO_ROOT/deploy/keepalive.sh" root@"$HOST":/tmp/cos-keepalive.sh
 
 ssh root@"$HOST" 'bash -s' <<'REMOTE'
 set -euo pipefail
@@ -35,9 +34,5 @@ else
   echo "(TURN_SECRET not in .env — coturn left unconfigured)"
 fi
 rm -f /tmp/cos-turnserver.conf
-# Supabase keepalive: daily 04:17 UTC read-only query (see keepalive.sh header).
-mv /tmp/cos-keepalive.sh /opt/cone-of-silence/keepalive.sh
-chmod 755 /opt/cone-of-silence/keepalive.sh
-printf '17 4 * * * root /opt/cone-of-silence/keepalive.sh >/dev/null 2>&1\n' > /etc/cron.d/cos-keepalive
 REMOTE
 echo "deployed to $HOST"

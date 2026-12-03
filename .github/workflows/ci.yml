@@ -1,7 +1,6 @@
 # CI — lint, typecheck, and tests for both packages (root Next.js app +
 # server/ Express API). Triggers: push, PR, manual (workflow_dispatch).
-# Live-Supabase tests self-skip without credentials, so no secrets are wired
-# up here.
+# No secrets are wired up here.
 name: CI
 
 on:
