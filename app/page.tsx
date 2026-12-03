@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import EnterStudio from "@/components/EnterStudio";
 import RoomControls from "@/components/RoomControls";
 import ClearanceBadge, { type Clearance } from "@/components/ClearanceBadge";
 import {
@@ -9,12 +10,61 @@ import {
   readCreateToken,
   storeCreateToken,
   verifyCreateToken,
+  verifyToken,
 } from "@/lib/createToken";
+import {
+  burnStudioPass,
+  parseStudioInviteHash,
+  readStudioPass,
+  redeemStudioInvite,
+  storeStudioPass,
+  subscribeStudioPass,
+} from "@/lib/studioPass";
+import {
+  pinStudioRoom,
+  readStudioName,
+  readStudioRoomSnapshot,
+  subscribeStudioRoom,
+} from "@/lib/studioRoom";
+
+const noServerSnapshot = () => null;
 
 export default function LobbyPage() {
   const [clearance, setClearance] = useState<Clearance>({ state: "none" });
+  const [inviteError, setInviteError] = useState<string | null>(null);
+  const pass = useSyncExternalStore(subscribeStudioPass, readStudioPass, noServerSnapshot);
+  const studioRoom = useSyncExternalStore(
+    subscribeStudioRoom,
+    readStudioRoomSnapshot,
+    noServerSnapshot,
+  );
 
   useEffect(() => {
+    const studioInvite = parseStudioInviteHash(window.location.hash);
+    if (studioInvite) {
+      // Single-use: redeem for a durable pass. Room keys stay local (fragment
+      // only) and are pinned only after a successful redeem.
+      void redeemStudioInvite(studioInvite.invite).then((result) => {
+        if (result.ok) {
+          storeStudioPass(result.pass);
+          pinStudioRoom(studioInvite.room);
+          history.replaceState(null, "", window.location.pathname + window.location.search);
+        } else if (result.reason === "used") {
+          setInviteError("This studio invite has already been used. Ask for a new one.");
+          history.replaceState(null, "", window.location.pathname + window.location.search);
+        } else {
+          // Leave the fragment so a reload can retry.
+          setInviteError("Couldn't reach the server. Try the link again.");
+        }
+      });
+    }
+    const storedPass = studioInvite ? null : readStudioPass();
+    if (storedPass) {
+      // Background re-verify: a revoked pass is shredded locally. Host token untouched.
+      void verifyToken(storedPass, "studio").then((status) => {
+        if (status === "inactive") burnStudioPass();
+      });
+    }
     const incoming = parseCreateHash(window.location.hash);
     if (incoming) {
       // Store first (server enforces on create anyway), then confirm live.
@@ -108,6 +158,15 @@ export default function LobbyPage() {
               </dd>
             </div>
           </dl>
+
+          {inviteError && (
+            <p role="alert" className="kicker mt-5 text-vermilion">
+              <span aria-hidden>✕ </span>
+              <span>{inviteError}</span>
+            </p>
+          )}
+
+          {pass && studioRoom && <EnterStudio room={studioRoom} name={readStudioName()} />}
 
           <RoomControls canCreate={canCreate} />
         </section>
