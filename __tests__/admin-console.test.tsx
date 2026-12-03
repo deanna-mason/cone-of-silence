@@ -16,6 +16,12 @@ import type { Grant } from "@/lib/adminApi";
 const SECRET = "operator-secret";
 const tok = (c: string) => c.repeat(22);
 
+function localDate(): string {
+  const d = new Date();
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
 let grants: Grant[];
 let fetchMock: ReturnType<typeof vi.fn>;
 
@@ -130,9 +136,45 @@ describe("AdminConsole sections", () => {
     await waitFor(() => expect(readStudioPass()).toBe(tok("T")));
     expect(readStudioRoom()).not.toBeNull();
     expect(JSON.parse(mintBodies()[0])).toEqual({
-      label: "this browser",
+      label: `this browser · ${localDate()}`,
       kind: "studio",
     });
+  });
+
+  it("offers 'Get a pass for this browser' only when pinned and no pass", async () => {
+    const view = render(<AdminConsole />);
+    let studio = await studioSection();
+    expect(studio.queryByRole("button", { name: "Get a pass for this browser" })).toBeNull();
+    cleanup();
+
+    pinStudioRoom(createRoomKeys());
+    render(<AdminConsole />);
+    studio = await studioSection();
+    expect(studio.getByRole("button", { name: "Get a pass for this browser" })).toBeTruthy();
+    cleanup();
+
+    localStorage.setItem("cos-studio-token", tok("P"));
+    render(<AdminConsole />);
+    studio = await studioSection();
+    expect(studio.queryByRole("button", { name: "Get a pass for this browser" })).toBeNull();
+    void view;
+  });
+
+  it("Get a pass mints a dated studio grant, stores it, keeps the pinned keys", async () => {
+    const keys = createRoomKeys();
+    pinStudioRoom(keys);
+    render(<AdminConsole />);
+    const studio = await studioSection();
+    fireEvent.click(studio.getByRole("button", { name: "Get a pass for this browser" }));
+    await waitFor(() => expect(readStudioPass()).toBe(tok("T")));
+    expect(readStudioRoom()).toEqual(keys);
+    expect(JSON.parse(mintBodies()[0])).toEqual({
+      label: `this browser · ${localDate()}`,
+      kind: "studio",
+    });
+    expect(
+      await waitFor(() => studio.queryByRole("button", { name: "Get a pass for this browser" })),
+    ).toBeNull();
   });
 
   it("asks for confirmation before replacing a pinned studio", async () => {

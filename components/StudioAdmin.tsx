@@ -8,8 +8,20 @@ import {
   readStudioRoomSnapshot,
   subscribeStudioRoom,
 } from "@/lib/studioRoom";
-import { buildStudioInviteLink, storeStudioPass } from "@/lib/studioPass";
+import {
+  buildStudioInviteLink,
+  readStudioPass,
+  storeStudioPass,
+  subscribeStudioPass,
+} from "@/lib/studioPass";
 import GrantsTable from "./GrantsTable";
+
+// Distinguishes this browser's pass rows on /admin (set-up and re-issue alike).
+function browserPassLabel(): string {
+  const d = new Date();
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `this browser · ${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
 
 const btn =
   "kicker border border-ink-faint/30 px-6 py-3 text-ink-soft transition hover:border-brass hover:text-signal disabled:opacity-40";
@@ -26,6 +38,11 @@ export default function StudioAdmin({
   const room = useSyncExternalStore(
     subscribeStudioRoom,
     readStudioRoomSnapshot,
+    () => null,
+  );
+  const pass = useSyncExternalStore(
+    subscribeStudioPass,
+    readStudioPass,
     () => null,
   );
   const [label, setLabel] = useState("");
@@ -61,10 +78,23 @@ export default function StudioAdmin({
       const keys = createRoomKeys();
       // Mint first: if the server refuses, the existing pin is left untouched.
       // Only the label and kind go over the wire; the room keys stay local.
-      const { token } = await mintGrant(secret, "this browser", "studio");
+      const { token } = await mintGrant(
+        secret,
+        browserPassLabel(),
+        "studio",
+      );
       pinStudioRoom(keys);
       storeStudioPass(token);
       setMinted(null); // any earlier invite link points at the replaced room
+    });
+  }
+
+  // Pinned studio but no pass (e.g. after the move off accounts): mint a pass
+  // and keep the existing keys, so nobody has to be re-invited.
+  function getPass() {
+    void run(async () => {
+      const { token } = await mintGrant(secret, browserPassLabel(), "studio");
+      storeStudioPass(token);
     });
   }
 
@@ -109,6 +139,11 @@ export default function StudioAdmin({
         >
           Set up a studio
         </button>
+        {room && !pass && (
+          <button type="button" disabled={busy} onClick={getPass} className={btn}>
+            Get a pass for this browser
+          </button>
+        )}
         {confirming && (
           <>
             <p className="kicker text-vermilion">
