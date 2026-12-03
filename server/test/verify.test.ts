@@ -35,6 +35,25 @@ describe("POST /tokens/verify", () => {
     expect(after?.lastUsedAt).toBeNull(); // lobby check ≠ room creation
   });
 
+  it("verifies a studio pass only when kind:\"studio\"", async () => {
+    const { app, store } = await setup();
+    const { token } = await store.mint("pass", "studio");
+    const plain = await request(app).post("/tokens/verify").send({ token });
+    expect(plain.body).toEqual({ valid: false, reason: "invalid" });
+    const studio = await request(app).post("/tokens/verify").send({ token, kind: "studio" });
+    expect(studio.body).toEqual({ valid: true, label: "pass" });
+  });
+
+  it("an unknown kind is invalid and counts as a lockout failure", async () => {
+    const { app, store } = await setup();
+    const { token } = await store.mint("x");
+    const res = await request(app).post("/tokens/verify").send({ token, kind: "studio-invite" });
+    expect(res.body).toEqual({ valid: false, reason: "invalid" });
+    for (let i = 0; i < 4; i++) await request(app).post("/tokens/verify").send({ token, kind: "bogus" });
+    const locked = await request(app).post("/tokens/verify").send({ token });
+    expect(locked.status).toBe(429);
+  });
+
   it("reports revoked tokens", async () => {
     const { app, store } = await setup();
     const { token, grant } = await store.mint("bob");
@@ -121,5 +140,74 @@ describe("POST /tokens/verify", () => {
     const res = await request(app).post("/tokens/verify").send({ token: "a".repeat(22) });
     expect(res.status).toBe(503);
     expect(res.body).toEqual({ error: "channel unavailable" });
+  });
+
+  describe("POST /tokens/redeem", () => {
+    const TOKEN_RE = /^[A-Za-z0-9_-]{22}$/;
+
+    it("redeem swaps an invite for a pass", async () => {
+      const { app, store } = await setup();
+      const { token: invite } = await store.mint("guest", "studio-invite");
+      const res = await request(app).post("/tokens/redeem").send({ token: invite });
+      expect(res.status).toBe(201);
+      expect(res.body.label).toBe("guest");
+      expect(res.body.token).toMatch(TOKEN_RE);
+      expect(res.body.token).not.toBe(invite);
+      expect((await store.verify(res.body.token, { kind: "studio" })).ok).toBe(true);
+    });
+
+    it("second redeem -> 401", async () => {
+      const { app, store } = await setup();
+      const { token } = await store.mint("guest", "studio-invite");
+      await request(app).post("/tokens/redeem").send({ token });
+      const again = await request(app).post("/tokens/redeem").send({ token });
+      expect(again.status).toBe(401);
+      expect(again.body).toEqual({ error: "denied" });
+    });
+
+    it("redeem of a room-creation token -> 401", async () => {
+      const { app, store } = await setup();
+      const { token } = await store.mint("host");
+      const res = await request(app).post("/tokens/redeem").send({ token });
+      expect(res.status).toBe(401);
+      expect(res.body).toEqual({ error: "denied" });
+    });
+
+    it("rejects extra body fields", async () => {
+      const { app, store } = await setup();
+      const { token } = await store.mint("guest", "studio-invite");
+      const res = await request(app).post("/tokens/redeem").send({ token, kind: "studio" });
+      expect(res.status).toBe(401);
+    });
+
+    it("six bad redeems from one IP -> 429", async () => {
+      const { app } = await setup();
+      for (let i = 0; i < 5; i++) {
+        const res = await request(app).post("/tokens/redeem").send({ token: "a".repeat(22) });
+        expect(res.status).toBe(401);
+      }
+      const locked = await request(app).post("/tokens/redeem").send({ token: "a".repeat(22) });
+      expect(locked.status).toBe(429);
+      expect(locked.body).toEqual({ error: "too many attempts" });
+    });
+
+    it("store outage -> 503 and does not count toward lockout", async () => {
+      const down = () => { throw new StoreUnavailableError("db down"); };
+      const broken = { redeem: async () => down(), verify: async () => down() } as unknown as TokenStore;
+      const app = createApp({
+        store: broken,
+        accounts: new FakeAccountStore(),
+        adminSecret: "s".repeat(32),
+        allowedOrigins: [],
+        recordings: new FakeRecordingStore(),
+        uploadDir: await mkdtemp(join(tmpdir(), "cos-redeem-uploads-")),
+        runner: { kick() {} },
+      });
+      for (let i = 0; i < 7; i++) {
+        const res = await request(app).post("/tokens/redeem").send({ token: "a".repeat(22) });
+        expect(res.status).toBe(503);
+        expect(res.body).toEqual({ error: "channel unavailable" });
+      }
+    });
   });
 });

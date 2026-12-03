@@ -62,6 +62,35 @@ describe("SignalingHandler", () => {
     expect(handler.registry.roomCount()).toBe(1);
   });
 
+  it("create with a studio pass opens the room", async () => {
+    const pass = "p".repeat(22);
+    const store = stubStore(async (token, opts) => {
+      const kinds = [opts?.kind ?? "room-creation"].flat();
+      return token === pass && kinds.includes("studio")
+        ? { ok: true, grant: { ...grant, kind: "studio" } }
+        : { ok: false, reason: "invalid" };
+    });
+    const handler = new SignalingHandler(store);
+    const a = new FakeSocket();
+    await handler.onMessage(a, create(pass));
+    expect(a.last()?.t).toBe("created");
+  });
+
+  it("create with a studio-invite is refused (create-refused)", async () => {
+    const invite = "i".repeat(22);
+    const store = stubStore(async (token, opts) => {
+      const kinds = [opts?.kind ?? "room-creation"].flat();
+      return token === invite && kinds.includes("studio-invite")
+        ? { ok: true, grant: { ...grant, kind: "studio-invite" } }
+        : { ok: false, reason: "invalid" };
+    });
+    const handler = new SignalingHandler(store);
+    const a = new FakeSocket();
+    await handler.onMessage(a, create(invite));
+    expect(a.last()).toMatchObject({ t: "error", reason: "create-refused" });
+    expect(handler.registry.roomCount()).toBe(0);
+  });
+
   it("an invalid token is refused and NO room is registered; socket stays open", async () => {
     const handler = new SignalingHandler(stubStore());
     const a = new FakeSocket();

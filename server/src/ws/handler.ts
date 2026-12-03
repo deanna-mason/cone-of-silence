@@ -92,7 +92,7 @@ export class SignalingHandler {
   private async handleCreate(sock: SignalSocket, roomId: string, token: string): Promise<void> {
     let verdict: VerifyResult;
     try {
-      verdict = await this.store.verify(token); // touch defaults true — creation is a real use
+      verdict = await this.store.verify(token, { kind: ["room-creation", "studio"] }); // touch defaults true — creation is a real use
     } catch (err) {
       // Fail CLOSED on any store failure — a refused create must never become
       // a process-killing unhandled rejection (this tier hosts the admin API
