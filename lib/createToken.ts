@@ -43,17 +43,23 @@ export function burnCreateToken(): void {
 
 export type TokenStatus = "accepted" | "inactive" | "unreachable";
 
-export async function verifyCreateToken(token: string): Promise<TokenStatus> {
+export type TokenKind = "room-creation" | "studio";
+
+export async function verifyToken(token: string, kind: TokenKind): Promise<TokenStatus> {
   try {
     const res = await fetch(`${API_URL}/tokens/verify`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ token }),
+      body: JSON.stringify({ token, kind }),
     });
-    if (!res.ok) return "unreachable"; // includes 503 fail-closed
+    if (!res.ok) return "unreachable"; // includes 503 fail-closed, 429 lockout
     const data = (await res.json()) as { valid: boolean };
     return data.valid ? "accepted" : "inactive";
   } catch {
     return "unreachable";
   }
+}
+
+export function verifyCreateToken(token: string): Promise<TokenStatus> {
+  return verifyToken(token, "room-creation");
 }

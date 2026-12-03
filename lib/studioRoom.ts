@@ -147,21 +147,3 @@ export function readLastConvened(): string | null {
     return null;
   }
 }
-
-export interface InviteFragment {
-  signupToken: string;
-  room: RoomKeys;
-}
-
-/** Parses the combined first-run invite fragment `#invite=<token>&r=<id>&s=<secret>`.
- *  Returns null unless the signup token AND both room keys are well-formed. */
-export function parseInviteFragment(hash: string): InviteFragment | null {
-  const params = new URLSearchParams(hash.replace(/^#/, ""));
-  const signupToken = params.get("invite") ?? "";
-  const roomId = params.get("r") ?? "";
-  const secret = params.get("s") ?? "";
-  if (!TOKEN_RE.test(signupToken) || !TOKEN_RE.test(roomId) || !TOKEN_RE.test(secret)) {
-    return null;
-  }
-  return { signupToken, room: { roomId, secret } };
-}
