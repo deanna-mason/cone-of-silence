@@ -1,6 +1,6 @@
 # Throwaway-take drill run — 2026-08-05
 
-Deanna + Lily, live site, short disposable take. Server 0.2.0 (droplet
+Deanna + Guest, live site, short disposable take. Server 0.2.0 (droplet
 redeployed this morning). Closes the deferred disconnection/resilience drills
 from the 8/4 dress rehearsal, including dress-rehearsal steps 24–25.
 
@@ -10,8 +10,8 @@ from the 8/4 dress rehearsal, including dress-rehearsal steps 24–25.
 |---|---|
 | Camera unplug (Continuity Camera) | Alarm fired with correct cause; acknowledged. **PASS** (alarm path) |
 | Camera re-attach after replug | **FAIL** — no way to reselect the camera; equipment controls blocked on screen; video stayed dead for the rest of the call (7/31 "unplug limbo / no re-attach path" confirmed live, now with the in-call device bar shipped but unreachable) |
-| Partner wifi drop (Lily off → on) | "Signal lost" shown, call recovered. **PASS** (recovery) |
-| Post-reconnect audio | **FAIL** — after Lily's reconnect she could no longer hear Deanna (one-way audio loss; Deanna's video was already dead from the unplug drill — possibly related) |
+| Partner wifi drop (Guest off → on) | "Signal lost" shown, call recovered. **PASS** (recovery) |
+| Post-reconnect audio | **FAIL** — after Guest's reconnect she could no longer hear Deanna (one-way audio loss; Deanna's video was already dead from the unplug drill — possibly related) |
 | Transfer interrupt + resume across the wifi drop | Resume delivered every part. **PASS** |
 | Browser force-quit + rejoin | **PASS** |
 | Server restart mid-recording (step 24) | Both sides showed signal-lost and self-healed fast; tape kept rolling. **PASS** |
@@ -21,9 +21,9 @@ from the 8/4 dress rehearsal, including dress-rehearsal steps 24–25.
 ## Findings
 
 1. **Take-stop lost across the server restart.** After the mid-recording
-   restart, Deanna's stop never reached Lily — her side stayed "Reel Rolling."
+   restart, Deanna's stop never reached Guest — her side stayed "Reel Rolling."
    Deanna's "Resume Transmission" then silently no-oped (transfers are held
-   while a take is active) until Lily cut manually, after which resume worked
+   while a take is active) until Guest cut manually, after which resume worked
    immediately. Needs: take-state re-sync after reconnect, or at minimum the
    card should say *why* resume is blocked ("partner still rolling").
 2. **"Transmission Interrupted" card truncates its message** ("The li…") —

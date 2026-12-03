@@ -43,7 +43,7 @@ it appear. So you need a take recorded first, then a send in progress.
    **Messages** sub-tab. You should see signaling frames arriving. Confirm you
    can see them *before* going further.
 
-## Setup — Lily's Mac
+## Setup — Guest's Mac
 
 Same as steps 2–4 above (DevTools Console + Network/WS, both with Preserve
 log, opened before joining). She does **not** need webrtc-internals — one side
@@ -54,7 +54,7 @@ is enough, and hers is the side that reconnects.
 In a terminal:
 
 ```
-ssh root@143.110.227.84
+ssh root@<server-ip>
 journalctl -u cone-server -f | tee /tmp/desync-$(date +%H%M).log
 ```
 
@@ -71,9 +71,9 @@ up three separate logs. Just say the times out loud and write them down.
 |---|---|---|
 | 1 | Both join, record a short take (~60 s), Cut | |
 | 2 | SEND EPISODE from one Mac | |
-| 3 | Once the progress row is climbing, **Lily turns wifi OFF** | ← time |
+| 3 | Once the progress row is climbing, **Guest turns wifi OFF** | ← time |
 | 4 | Wait for both sides to show signal-lost / the interrupted card | |
-| 5 | **Lily turns wifi back ON.** Change nothing else — neither of you leaves the room | ← time |
+| 5 | **Guest turns wifi back ON.** Change nothing else — neither of you leaves the room | ← time |
 | 6 | Wait a full 60 s. Do not leave, do not refresh, do not click anything | |
 | 7 | Write down what each side shows: agent count, and what the card says | ← time |
 
@@ -97,18 +97,18 @@ Order matters — leaving the call closes the connection and some of this goes a
 
 4. **Network → WS → click the connection → Messages sub-tab** → right-click
    anywhere in the message list → **Save all as HAR with content** →
-   `~/Desktop/drill-evidence/ws-deanna.har` (Lily: `ws-lily.har`)
+   `~/Desktop/drill-evidence/ws-deanna.har` (Guest: `ws-lily.har`)
 5. **Console tab** → right-click in the log → **Save as...** →
-   `~/Desktop/drill-evidence/console-deanna.log` (Lily: `console-lily.log`)
+   `~/Desktop/drill-evidence/console-deanna.log` (Guest: `console-lily.log`)
 
 **Droplet:**
 
 6. Ctrl-C the `journalctl`, then from your Mac:
    ```
-   scp root@143.110.227.84:/tmp/desync-*.log ~/Desktop/drill-evidence/
+   scp root@<server-ip>:/tmp/desync-*.log ~/Desktop/drill-evidence/
    ```
 
-**Lily** sends you her two files; drop them in the same folder.
+**Guest** sends you her two files; drop them in the same folder.
 
 Then tell me the folder is ready plus the times from the table, and I'll read
 them.
@@ -119,15 +119,15 @@ them.
 
 So this stops feeling like a black box:
 
-**From the WS messages (the primary evidence).** On Lily's reconnect, I want
-the join/roster frames the server sent each side. Specifically: did Lily's
+**From the WS messages (the primary evidence).** On Guest's reconnect, I want
+the join/roster frames the server sent each side. Specifically: did Guest's
 side receive a roster listing Deanna at all, and did Deanna's side receive a
-peer-left for Lily's old connection and a peer-joined for her new one? A
+peer-left for Guest's old connection and a peer-joined for her new one? A
 reconnect re-mints the peer id, so the failure is almost certainly one side
 acting on an id the other has already retired. The frames say which.
 
 **From webrtc-internals (the secondary evidence).** One question, mainly:
-after Lily's reconnect, does Deanna's tab still hold the **old** PeerConnection,
+after Guest's reconnect, does Deanna's tab still hold the **old** PeerConnection,
 or did it build a **new** one? Each connection is its own collapsible section
 on that page, so the count answers it. Then, inside the relevant one, the
 event timeline — whether it went `connected → disconnected → failed` or sat in
@@ -135,7 +135,7 @@ event timeline — whether it went `connected → disconnected → failed` or sa
 noticed" from "a new link was attempted and failed to come up." Those need
 opposite fixes, which is why I won't guess between them.
 
-**From the server log.** Whether the server saw Lily's old socket close at all.
+**From the server log.** Whether the server saw Guest's old socket close at all.
 If her old connection lingered as a zombie, the room roster the server believed
 in was wrong before either client did anything — that would move the fix to the
 server, not the client.

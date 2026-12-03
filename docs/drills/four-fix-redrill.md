@@ -17,7 +17,7 @@ diagnosed from source and fixed the same evening, each with unit tests; **none
 has been proven live.** This card proves them, in one sitting, on the real
 site.
 
-Two Macs, two rigs, Deanna + Lily, headphones on both (the 8/4 rule — the
+Two Macs, two rigs, Deanna + Guest, headphones on both (the 8/4 rule — the
 app only reminds; nothing enforces it). Continuity Camera on at least
 Deanna's side, since two blocks unplug it.
 
@@ -32,7 +32,7 @@ a pass when the old symptom needed a specific trigger to appear.
 | P1 | Unit tests for the four fixes green | **Done 8/5** — 128/128 across `take-protocol`, `podcast-panel`, `use-episode-exchange`, `use-local-media`, `peer-dead-track` |
 | P2 | Production carries the fixes | **Done 8/5** — Vercel Production = `8d263a6`, status success. All four fixes are client-side; the droplet was not touched by them |
 | P3 | **Both hosts hard-reload** `www.coneofsilence.app` (⌘⇧R) before joining | A cached bundle drills the old code and proves nothing |
-| P4 | Deanna has a terminal open with `ssh root@143.110.227.84` live | Block B restarts the signaling service mid-take |
+| P4 | Deanna has a terminal open with `ssh root@<server-ip>` live | Block B restarts the signaling service mid-take |
 | P5 | iPhones in a Focus, cabled; MOTIV Mix closed; mic meters ≈ -12 | Standard pre-take (see `podcast-dress-rehearsal.md`) |
 
 ---
@@ -51,15 +51,15 @@ Leave it rolling — Block B happens underneath this take.
 ## Block B — Fix 1a: take-state re-sync across a signaling restart
 
 The original finding: a restart re-mints every peerId, so Deanna's pinned
-partner became a ghost, her Cut targeted the ghost, and Lily's reel kept
+partner became a ghost, her Cut targeted the ghost, and Guest's reel kept
 rolling with no way to stop it.
 
 | # | Step | Expect | Pre-fix symptom |
 |---|---|---|---|
 | B1 | While the reel rolls, on the droplet: `systemctl restart cone-server` | Both sides show signal-lost, then self-heal within a few seconds. Tape keeps rolling on both | (same — this part already passed 8/5) |
 | B2 | Wait for both sides to show reconnected | Reel Rolling still on both | |
-| B3 | **Deanna hits Cut** | **Both** sides leave Reel Rolling → Stopping → armed again. End tone audible on both | Lily stayed "Reel Rolling" forever; only a manual cut on her side ended it |
-| B4 | Concatenate Deanna's parts and Lily's parts in sidecar order | Both play clean start to finish; both tone marks present | |
+| B3 | **Deanna hits Cut** | **Both** sides leave Reel Rolling → Stopping → armed again. End tone audible on both | Guest stayed "Reel Rolling" forever; only a manual cut on her side ended it |
+| B4 | Concatenate Deanna's parts and Guest's parts in sidecar order | Both play clean start to finish; both tone marks present | |
 
 **Records finding 1's `isPeerLive` path** — the ghost pin released, so Cut
 reached a live peer.
@@ -74,9 +74,9 @@ side rolling alone hears a hello naming no take and cuts itself.
 | # | Step | Expect | Pre-fix symptom |
 |---|---|---|---|
 | C1 | Roll a fresh take. Let it reach Reel Rolling on both (past the 3 s countdown — the self-cut is deliberately gated until then) | Rolling on both | |
-| C2 | **Deanna force-quits her browser** (⌘⌥Esc), leaving Lily rolling | Lily briefly shows signal-lost, still Reel Rolling | |
-| C3 | Deanna relaunches, re-opens the invite, re-grants the Vault, rejoins | On rejoin, **Lily's side cuts itself** — Reel Rolling ends without her touching anything, and her committed parts are intact | Lily rolled indefinitely; only a manual cut stopped her |
-| C4 | Check Lily's vault | Her parts through the force-quit are committed and concatenate clean | |
+| C2 | **Deanna force-quits her browser** (⌘⌥Esc), leaving Guest rolling | Guest briefly shows signal-lost, still Reel Rolling | |
+| C3 | Deanna relaunches, re-opens the invite, re-grants the Vault, rejoins | On rejoin, **Guest's side cuts itself** — Reel Rolling ends without her touching anything, and her committed parts are intact | Guest rolled indefinitely; only a manual cut stopped her |
+| C4 | Check Guest's vault | Her parts through the force-quit are committed and concatenate clean | |
 
 > Deanna's own in-flight part is expected to be lost — that is the standing
 > force-quit contract from the dress rehearsal (step 8), not a finding.
@@ -114,8 +114,8 @@ unwinds, so you cannot stage it by having one host decline to roll.
 
 | # | Step | Expect |
 |---|---|---|
-| E1 | Repeat C1–C2 (Deanna force-quits mid-take, Lily rolling) | Lily rolling alone |
-| E2 | Deanna rejoins and, in the seconds **before** Lily's side self-cuts, hits Resume on a parked transfer | If you win the race: **"◈ Transmission Held — The other chair is still rolling tape. Resume once they cut."** |
+| E1 | Repeat C1–C2 (Deanna force-quits mid-take, Guest rolling) | Guest rolling alone |
+| E2 | Deanna rejoins and, in the seconds **before** Guest's side self-cuts, hits Resume on a parked transfer | If you win the race: **"◈ Transmission Held — The other chair is still rolling tape. Resume once they cut."** |
 | E3 | If the self-cut wins the race every time | Record as **unreachable live — healed at source by fix 1**, unit-test-covered only. That is an acceptable outcome, not a failure |
 
 Do not spend more than two attempts here.
@@ -131,13 +131,13 @@ camera until F5.
 
 | # | Step | Expect | Pre-fix symptom |
 |---|---|---|---|
-| F1 | Roll a take. Mid-take, Deanna unplugs the Continuity Camera | Both alarm within 3 s. Deanna reads `YOUR CAMERA DROPPED`; Lily reads `<Deanna's codename>: CAMERA DROPPED`. Acknowledge | (this already passed 8/5) |
-| F2 | **Leave the camera unplugged.** Lily drops her wifi (off → on), let the call recover | "Signal lost", then recovery | |
-| F3 | **Both hosts talk.** Check audio in both directions, explicitly | **Two-way audio survives the reconnect** — Lily can still hear Deanna | Lily could no longer hear Deanna at all; one-way audio loss for the rest of the call |
+| F1 | Roll a take. Mid-take, Deanna unplugs the Continuity Camera | Both alarm within 3 s. Deanna reads `YOUR CAMERA DROPPED`; Guest reads `<Deanna's codename>: CAMERA DROPPED`. Acknowledge | (this already passed 8/5) |
+| F2 | **Leave the camera unplugged.** Guest drops her wifi (off → on), let the call recover | "Signal lost", then recovery | |
+| F3 | **Both hosts talk.** Check audio in both directions, explicitly | **Two-way audio survives the reconnect** — Guest can still hear Deanna | Guest could no longer hear Deanna at all; one-way audio loss for the rest of the call |
 | F4 | If audio is one-way: stop and capture `chrome://webrtc-internals` → Create dump on **both** Macs before doing anything else | The connection state is the tell — pre-fix it wedged in `connecting`, which the restart ladder ignores | |
 | F5 | Still in the fault, Deanna opens the **device bar** | The device bar is **reachable** during the fault — mic and camera pickers respond. Call controls stay locked (that is intended) | Every device control was locked; no path but leave-and-rejoin |
 | F6 | Deanna replugs the Continuity Camera and opens the camera picker | The replugged camera **appears in the list** without rejoining | The list was frozen at join time; the replug never showed up |
-| F7 | Deanna selects it | Video returns — for Deanna and for Lily — inside the same call | Video stayed dead for the rest of the call |
+| F7 | Deanna selects it | Video returns — for Deanna and for Guest — inside the same call | Video stayed dead for the rest of the call |
 | F8 | Cut, and concatenate Deanna's parts | The parts covering the dead-camera stretch are intact; the swap did not corrupt the reel | |
 
 ---

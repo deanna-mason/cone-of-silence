@@ -1,12 +1,12 @@
 # Podcast dress rehearsal — 2026-08-04
 
-Full-length two-host episode take (Deanna + Lily), run as the Show & Tell
+Full-length two-host episode take (Deanna + Guest), run as the Show & Tell
 rehearsal. The take completed, exchanged, and developed; findings below.
 
 ## F1 — echo on the rehearsal tape (root cause: acoustic bleed)
 
-Diagnosed 8/5: Lily's side ran on **open speakers**. Deanna's voice played
-out of Lily's speakers, re-entered Lily's mic, and was **baked into her raw
+Diagnosed 8/5: Guest's side ran on **open speakers**. Deanna's voice played
+out of Guest's speakers, re-entered Guest's mic, and was **baked into her raw
 tape** at ~465 ms delay. Not a transmit leak, not a mute-path bug — the
 echo is in the source recording, so no downstream fix can remove it.
 
@@ -30,7 +30,7 @@ echo is in the source recording, so no downstream fix can remove it.
 
 ## F2 — three mic silences, self-recovered without user action
 
-Lily ~2:00 · Parfait ~7:20 · Deanna ~16:38 (mm:ss into the call). Each
+Guest ~2:00 · Parfait ~7:20 · Deanna ~16:38 (mm:ss into the call). Each
 went silent for a stretch and came back on its own; no fault card, no
 Signal Lost badge.
 
@@ -63,7 +63,7 @@ mic can die mid-take without a card.
 
 ## F3 — video freeze, fast heal, no fault card
 
-Lily's video froze briefly and recovered with no card. **Working as
+Guest's video froze briefly and recovered with no card. **Working as
 designed:** the Signal Lost badge deliberately waits 3 s
 (`hooks/useSignalLostBadge.ts` anti-flash rule), and the ICE-restart grace
 is the same 3 s — any stall that heals inside that window shows nothing,
