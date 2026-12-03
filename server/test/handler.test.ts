@@ -102,7 +102,7 @@ describe("SignalingHandler", () => {
 
   it("fails CLOSED when the token store is unreachable", async () => {
     const handler = new SignalingHandler(
-      stubStore(async () => { throw new StoreUnavailableError("supabase down"); }),
+      stubStore(async () => { throw new StoreUnavailableError("store down"); }),
     );
     const a = new FakeSocket();
     await handler.onMessage(a, create());

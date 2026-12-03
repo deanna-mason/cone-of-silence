@@ -5,22 +5,16 @@ import { join } from "node:path";
 import request from "supertest";
 import { createApp } from "../src/http/app.js";
 import { FileTokenStore } from "../src/tokens/fileStore.js";
-import { FakeAccountStore, FakeRecordingStore } from "./fakes.js";
 
 const SECRET = "correct-horse-battery-staple";
 
 async function makeApp() {
   const dir = await mkdtemp(join(tmpdir(), "cos-auth-"));
   const store = await FileTokenStore.open(join(dir, "tokens.json"));
-  const uploadDir = await mkdtemp(join(tmpdir(), "cos-auth-uploads-"));
   return createApp({
     store,
-    accounts: new FakeAccountStore(),
     adminSecret: SECRET,
     allowedOrigins: [],
-    recordings: new FakeRecordingStore(),
-    uploadDir,
-    runner: { kick() {} },
   });
 }
 

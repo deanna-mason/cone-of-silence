@@ -6,20 +6,14 @@ import request from "supertest";
 import { createApp } from "../src/http/app.js";
 import { FileTokenStore } from "../src/tokens/fileStore.js";
 import { StoreUnavailableError, type TokenStore } from "../src/tokens/types.js";
-import { FakeAccountStore, FakeRecordingStore } from "./fakes.js";
 
 async function setup() {
   const dir = await mkdtemp(join(tmpdir(), "cos-verify-"));
   const store = await FileTokenStore.open(join(dir, "tokens.json"));
-  const uploadDir = await mkdtemp(join(tmpdir(), "cos-verify-uploads-"));
   const app = createApp({
     store,
-    accounts: new FakeAccountStore(),
     adminSecret: "s".repeat(32),
     allowedOrigins: [],
-    recordings: new FakeRecordingStore(),
-    uploadDir,
-    runner: { kick() {} },
   });
   return { app, store };
 }
@@ -130,12 +124,8 @@ describe("POST /tokens/verify", () => {
     const brokenUploadDir = await mkdtemp(join(tmpdir(), "cos-verify-broken-uploads-"));
     const app = createApp({
       store: broken,
-      accounts: new FakeAccountStore(),
       adminSecret: "s".repeat(32),
       allowedOrigins: [],
-      recordings: new FakeRecordingStore(),
-      uploadDir: brokenUploadDir,
-      runner: { kick() {} },
     });
     const res = await request(app).post("/tokens/verify").send({ token: "a".repeat(22) });
     expect(res.status).toBe(503);
@@ -202,12 +192,8 @@ describe("POST /tokens/verify", () => {
       };
       const flakyApp = createApp({
         store: flaky,
-        accounts: new FakeAccountStore(),
         adminSecret: "s".repeat(32),
         allowedOrigins: [],
-        recordings: new FakeRecordingStore(),
-        uploadDir: await mkdtemp(join(tmpdir(), "cos-redeem-flaky-")),
-        runner: { kick() {} },
       });
       const failed = await request(flakyApp).post("/tokens/redeem").send({ token: invite });
       expect(failed.status).toBe(503);
@@ -223,12 +209,8 @@ describe("POST /tokens/verify", () => {
       const broken = { redeem: async () => down(), verify: async () => down() } as unknown as TokenStore;
       const app = createApp({
         store: broken,
-        accounts: new FakeAccountStore(),
         adminSecret: "s".repeat(32),
         allowedOrigins: [],
-        recordings: new FakeRecordingStore(),
-        uploadDir: await mkdtemp(join(tmpdir(), "cos-redeem-uploads-")),
-        runner: { kick() {} },
       });
       for (let i = 0; i < 7; i++) {
         const res = await request(app).post("/tokens/redeem").send({ token: "a".repeat(22) });
