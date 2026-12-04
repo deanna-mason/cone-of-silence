@@ -79,9 +79,9 @@ export default function PrivacyPage() {
           revoked, restored or redeemed.
         </p>
         <p>
-          The call relay on our server writes a system log that includes IP addresses and how
-          much traffic it relayed. The companies that host the app may also keep standard
-          request logs, as any web host does.
+          The server handles these to connect the call; the call relay keeps no log of them.
+          The server&rsquo;s own system records who logs in to administer it. The companies that
+          host the app may also keep standard request logs, as any web host does.
         </p>
       </Section>
 

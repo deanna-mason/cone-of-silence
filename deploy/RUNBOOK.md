@@ -137,9 +137,13 @@ procedure above.
 
 ## Logs
 
-coturn logs to syslog (`syslog` in `deploy/turnserver.conf`), including client
-IP addresses and relayed volume. That is not covered by E2EE and not
-configured away; it is disclosed on /privacy. `journalctl -u cone-server`
+coturn logging is off (`log-file=/dev/null` + `no-stdout-log` in
+`deploy/turnserver.conf`): its session lines would be a call history. To debug a
+call, temporarily replace those two lines on the box with `log-file=stdout` and
+`verbose`, `systemctl restart coturn`, watch `journalctl -u coturn -f`, then
+redeploy to turn it back off. After the first deploy with logging off, delete
+leftovers: `rm -f /var/log/turn_*.log /var/tmp/turn_*.log` (old syslog/journal
+lines age out on their own). `journalctl -u cone-server`
 holds app logs; tokens arrive in request bodies, not URLs.
 
 ## Vercel (frontend) env — set BEFORE pushing frontend changes that need them

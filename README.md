@@ -49,7 +49,7 @@ never a silent grant).
 - No accounts, no analytics, no cookies. Tokens are stored as hashes.
 - The server records nothing: takes are saved to a folder you choose.
 - Calls try a direct P2P path first and fall back to a TURN relay on hostile
-  networks. The relay logs IP addresses and traffic volume
+  networks. The relay keeps no log
   ([details](docs/security-model.md)).
 
 ## Design decisions

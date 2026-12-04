@@ -169,9 +169,10 @@ signaling server and droplet operator can observe:
   limiter sees is trustworthy: Caddy (no `trusted_proxies` configured)
   overwrites any client-supplied `X-Forwarded-For` with the true remote address.
 - **Coarse traffic volume** for relayed streams passing through coturn.
-- **coturn's syslog**: coturn logs to syslog (`deploy/turnserver.conf`),
-  including client IP addresses and relayed volume. This is a real log on the
-  droplet, outside E2EE's reach, and it is disclosed on `/privacy`.
+- **No relay log**: coturn logging is off (`log-file=/dev/null` +
+  `no-stdout-log` in `deploy/turnserver.conf`, since 2026-12-04), because its
+  session lines pair both callers' IPs with join times. IPs and volume exist
+  only in memory while relaying. Turn it on temporarily to debug (see RUNBOOK).
 - **The token file**: each access token as a hash (never the token), its kind
   (host token, studio invite, studio pass), label, creation time, last use and
   whether it is revoked, plus an event log of issue, rename (old and new label
