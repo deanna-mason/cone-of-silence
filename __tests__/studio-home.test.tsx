@@ -38,8 +38,8 @@ test("session + pinned room → Enter the Studio card renders", async () => {
 test("session but no pinned room → no Enter the Studio card", async () => {
   seedPass();
   render(<StudioPage />);
-  // The take-label field still renders, proving the page mounted.
-  await screen.findByLabelText(/your name on takes/i);
+  // The dormant card renders, proving the page mounted.
+  await screen.findByText(/no standing studio/i);
   expect(screen.queryByRole("button", { name: /enter the studio/i })).toBeNull();
 });
 
@@ -121,12 +121,12 @@ test("Enter the Studio does a full-page load to the pinned room link", async () 
   expect(assign).toHaveBeenCalledWith(buildInviteLink(KEYS, "https://coneofsilence.app"));
 });
 
-test("pass + pin → Standing Orders and the take-label field, no file input, no Library", async () => {
+test("pass + pin → Standing Orders only: no take-label field (asked in the room), no file input, no Library", async () => {
   seedPass();
   localStorage.setItem("cos-studio-room", JSON.stringify(KEYS));
   const { container } = render(<StudioPage />);
   expect(await screen.findByRole("button", { name: /enter the studio/i })).toBeDefined();
-  expect(screen.getByLabelText(/your name on takes/i)).toBeDefined();
+  expect(screen.queryByLabelText(/your name on takes/i)).toBeNull();
   expect(container.querySelector('input[type="file"]')).toBeNull();
   expect(screen.queryByText(/library/i)).toBeNull();
 });

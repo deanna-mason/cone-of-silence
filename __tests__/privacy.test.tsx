@@ -29,9 +29,9 @@ describe("privacy page", () => {
     }
   });
 
-  test("contact is the TODO placeholder, never an invented address", () => {
+  test("contact says to ask Deanna, never an invented address", () => {
     const { container } = render(<PrivacyPage />);
-    expect(container.textContent).toContain("TODO-CONTACT");
+    expect(container.textContent).toContain("ask Deanna");
     expect(container.textContent).not.toMatch(/\S+@\S+\.\S+/);
   });
 

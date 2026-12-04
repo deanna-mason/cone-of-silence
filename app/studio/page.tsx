@@ -5,7 +5,6 @@ import { readStudioPass, subscribeStudioPass } from "@/lib/studioPass";
 import { readStudioRoomSnapshot, subscribeStudioRoom } from "@/lib/studioRoom";
 import StandingOrders from "@/components/StandingOrders";
 import NoStandingStudio from "@/components/NoStandingStudio";
-import { TakeLabelField } from "@/components/TakeLabelField";
 
 // Both reads are localStorage-backed. Server render never touches storage, so
 // each server snapshot is null and React resyncs to the real value right
@@ -42,9 +41,8 @@ export default function StudioPage() {
   }
 
   return (
-    <div className="mx-auto max-w-2xl space-y-8">
+    <div className="mx-auto max-w-2xl">
       {pinned ? <StandingOrders room={pinned} /> : <NoStandingStudio />}
-      <TakeLabelField />
     </div>
   );
 }

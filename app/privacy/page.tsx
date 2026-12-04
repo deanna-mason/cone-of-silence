@@ -98,7 +98,7 @@ export default function PrivacyPage() {
         <p>
           The secret part of your room keys never leaves your browser. The room ID, your
           access tokens, and (on the admin page) the admin secret are sent only to connect you
-          or to be checked. Clearing this site&rsquo;s data in your browser removes it; takes in your folder stay
+          or to be checked. Clearing this site&rsquo;s data in your browser removes it; podcast takes in your folder stay
           until you delete them.
         </p>
       </Section>
@@ -111,7 +111,7 @@ export default function PrivacyPage() {
       </Section>
 
       <Section title="Contact">
-        <p>Questions or concerns: TODO-CONTACT</p>
+        <p>Questions or concerns: ask Deanna.</p>
       </Section>
     </article>
   );
