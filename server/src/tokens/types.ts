@@ -1,4 +1,4 @@
-export type TokenKind = "room-creation" | "signup";
+export type TokenKind = "room-creation" | "studio-invite" | "studio";
 
 export interface Grant {
   id: string;
@@ -40,10 +40,10 @@ export class StoreUnavailableError extends Error {
 
 export interface TokenStore {
   /** touch=false checks validity without updating lastUsedAt (lobby verify). */
-  verify(token: string, opts?: { touch?: boolean; kind?: TokenKind }): Promise<VerifyResult>;
+  verify(token: string, opts?: { touch?: boolean; kind?: TokenKind | readonly TokenKind[] }): Promise<VerifyResult>;
   /** Returns the plaintext token exactly once; only its hash is stored. */
   mint(label: string, kind?: TokenKind): Promise<{ token: string; grant: Grant }>;
-  /** Single-use burn of an active signup token; wrong kind or already-used → ok:false. */
+  /** Single-use burn of an active studio-invite token; wrong kind or already-used → ok:false. */
   redeem(token: string): Promise<VerifyResult>;
   list(): Promise<Grant[]>;
   listEvents(tokenId: string): Promise<TokenEvent[]>;

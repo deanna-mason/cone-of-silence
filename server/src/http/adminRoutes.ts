@@ -32,7 +32,7 @@ export function createAdminRouter(store: TokenStore): Router {
       }
       const kind = withKind ? parseKind(body.kind) : "room-creation";
       if (!kind) {
-        res.status(400).json({ error: "kind must be room-creation or signup" });
+        res.status(400).json({ error: "kind must be room-creation, studio-invite or studio" });
         return;
       }
       const { token, grant } = await store.mint(label, kind);

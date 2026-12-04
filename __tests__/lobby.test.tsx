@@ -28,6 +28,7 @@ function stubLocation(hash: string) {
       search: "",
       hash,
       assign,
+      reload: vi.fn(),
     },
   });
   return assign;
@@ -112,6 +113,22 @@ test("pasting a room invite link routes into the room with a full-page load", ()
   expect(assign).toHaveBeenCalledWith(`/room#r=${ROOM_ID}&s=${SECRET}`);
 });
 
+test("pasting a #studio= or #create= link hands it to the lobby with a full-page load", () => {
+  const INVITE = "i".repeat(22);
+  const studioHash = `#studio=${INVITE}&r=${ROOM_ID}&s=${SECRET}`;
+  for (const hash of [studioHash, `#create=${TOKEN}`]) {
+    const assign = stubLocation("");
+    const { unmount } = render(<LobbyPage />);
+    fireEvent.change(screen.getByPlaceholderText(/paste the invite link here/i), {
+      target: { value: `https://coneofsilence.app/${hash}` },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /join/i }));
+    expect(assign).toHaveBeenCalledWith(`/${hash}`);
+    expect(screen.queryByRole("alert")).toBeNull();
+    unmount();
+  }
+});
+
 test("a paste that is not one of ours is rejected and does not navigate", () => {
   const assign = stubLocation("");
   render(<LobbyPage />);
@@ -129,4 +146,66 @@ test("Initiate Contact opens a fresh channel via a full-page load when cleared",
   fireEvent.click(create);
   expect(assign).toHaveBeenCalledTimes(1);
   expect(assign.mock.calls[0][0]).toMatch(/^\/room#r=[A-Za-z0-9_-]{22}&s=[A-Za-z0-9_-]{22}$/);
+});
+
+// --- Studio pass: Enter Studio, re-verify ---
+const PASS = "p".repeat(22);
+
+function seedStudio() {
+  localStorage.setItem("cos-studio-token", PASS);
+  localStorage.setItem("cos-studio-room", JSON.stringify({ roomId: ROOM_ID, secret: SECRET }));
+}
+
+test("with a studio pass and pinned room, Enter Studio sits above Initiate Contact", async () => {
+  seedStudio();
+  localStorage.setItem(CREATE_STORAGE_KEY, TOKEN);
+  render(<LobbyPage />);
+  const enter = await screen.findByRole("button", { name: /enter studio/i });
+  const initiate = await screen.findByRole("button", { name: /initiate contact/i });
+  expect(enter.compareDocumentPosition(initiate) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
+test("Enter Studio navigates into the pinned room with a full-page load", async () => {
+  seedStudio();
+  const assign = stubLocation("");
+  render(<LobbyPage />);
+  fireEvent.click(await screen.findByRole("button", { name: /enter studio/i }));
+  expect(assign).toHaveBeenCalledWith(`/room#r=${ROOM_ID}&s=${SECRET}`);
+});
+
+test("without a studio pass there is no Enter Studio button", () => {
+  render(<LobbyPage />);
+  expect(screen.queryByRole("button", { name: /enter studio/i })).toBeNull();
+});
+
+test("a studio pass the server calls inactive is burned and leaves the host token alone", async () => {
+  seedStudio();
+  localStorage.setItem(CREATE_STORAGE_KEY, TOKEN);
+  // Only the studio pass is revoked; the host token still verifies.
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (_url: string, init: RequestInit) => {
+      const { kind } = JSON.parse(String(init.body)) as { kind: string };
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ valid: kind !== "studio" }),
+      } as unknown as Response;
+    }),
+  );
+  render(<LobbyPage />);
+  await waitFor(() => {
+    expect(localStorage.getItem("cos-studio-token")).toBeNull();
+    expect(screen.queryByRole("button", { name: /enter studio/i })).toBeNull();
+  });
+  expect(localStorage.getItem("cos-studio-room")).toBeNull();
+  expect(localStorage.getItem(CREATE_STORAGE_KEY)).toBe(TOKEN);
+});
+
+test("the paste box and Join are always rendered, even with a studio pass", async () => {
+  seedStudio();
+  render(<LobbyPage />);
+  await screen.findByRole("button", { name: /enter studio/i });
+  expect(screen.getByPlaceholderText(/paste the invite link here/i)).toBeDefined();
+  expect(screen.getByRole("button", { name: /join/i })).toBeDefined();
 });

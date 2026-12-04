@@ -3,7 +3,7 @@
 // a Mesh of PeerLinks, runs the status machine, and emits UI-facing events.
 // React renders what this reports; it never drives negotiation.
 
-import { readCreateToken } from "../createToken";
+import { tokenForRoom } from "../studioPass";
 import { SIGNALING_URL } from "../config";
 import type { RoomCryptoKeys } from "../crypto/derive";
 import { Emitter } from "./emitter";
@@ -163,7 +163,7 @@ export class CallSession {
     this.forceRelay = opts.forceRelay ?? false;
     this.localStream = localStream;
     this.crypto = crypto;
-    this.signaling = new SignalingClient(url, roomId, readCreateToken);
+    this.signaling = new SignalingClient(url, roomId, () => tokenForRoom(roomId));
     this.mesh = new Mesh(
       (peerId, polite, ev) => this.buildLink(peerId, polite, ev),
       {

@@ -4,10 +4,12 @@
 
 import { API_URL } from "./config";
 
+export type TokenKind = "room-creation" | "studio-invite" | "studio";
+
 export interface Grant {
   id: string;
   label: string;
-  kind: "room-creation" | "signup";
+  kind: TokenKind;
   createdAt: string;
   lastUsedAt: string | null;
   revokedAt: string | null;
@@ -51,7 +53,7 @@ export async function listGrants(secret: string): Promise<Grant[]> {
 export async function mintGrant(
   secret: string,
   label: string,
-  kind: "room-creation" | "signup" = "room-creation",
+  kind: TokenKind = "room-creation",
 ): Promise<{ token: string; grant: Grant }> {
   return req("/admin/tokens", secret, {
     method: "POST",

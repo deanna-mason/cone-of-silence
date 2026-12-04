@@ -1,4 +1,4 @@
-// Studio-home pin (flow B): the standing podcast room a logged-in host returns
+// Studio-home pin (flow B): the standing podcast room a studio-pass holder returns
 // to. RoomKeys live in localStorage under `cos-studio-room`, TOKEN_RE-validated
 // on read (garbage tolerated → null), mirroring lib/createToken.ts. The E2EE
 // secret it carries never reaches any server.
@@ -6,7 +6,6 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   clearStudioRoom,
   markConvened,
-  parseInviteFragment,
   pinStudioRoom,
   readLastConvened,
   readStudioName,
@@ -117,7 +116,7 @@ describe("last convened", () => {
 // and last-convened stamp alongside the room, but pinStudioRoom() did not — so
 // replacing your standing studio left the OLD studio's name and "Last convened"
 // stamp attached to the NEW room. Fixed at the store so it holds for every
-// caller (green room AND the account page's first-run invite path), not just
+// caller (green room AND the lobby's studio-invite arrival path), not just
 // whichever surface remembered to clean up.
 describe("name and stamp follow the room", () => {
   it("pinning a DIFFERENT room clears the previous studio's name and stamp", () => {
@@ -213,36 +212,5 @@ describe("room subscription", () => {
 
     clearStudioRoom();
     expect(readStudioRoomSnapshot()).toBeNull();
-  });
-});
-
-describe("parseInviteFragment", () => {
-  it("parses a well-formed combined first-run invite", () => {
-    const token = "T".repeat(22);
-    expect(parseInviteFragment(`#invite=${token}&r=${ID}&s=${SECRET}`)).toEqual({
-      signupToken: token,
-      room: KEYS,
-    });
-  });
-
-  it("tolerates a leading hash being absent", () => {
-    const token = "T".repeat(22);
-    expect(parseInviteFragment(`invite=${token}&r=${ID}&s=${SECRET}`)).toEqual({
-      signupToken: token,
-      room: KEYS,
-    });
-  });
-
-  it("returns null when the room keys are malformed", () => {
-    const token = "T".repeat(22);
-    expect(parseInviteFragment(`#invite=${token}&r=short&s=${SECRET}`)).toBeNull();
-  });
-
-  it("returns null when the signup token is malformed", () => {
-    expect(parseInviteFragment(`#invite=bad&r=${ID}&s=${SECRET}`)).toBeNull();
-  });
-
-  it("returns null for an unrelated fragment (e.g. a plain room hash)", () => {
-    expect(parseInviteFragment(`#r=${ID}&s=${SECRET}`)).toBeNull();
   });
 });

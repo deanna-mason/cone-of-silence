@@ -184,13 +184,8 @@ async function spawnServer(tokenFile) {
       ...process.env,
       PORT: String(PORT),
       ADMIN_SECRET,
-      TOKEN_STORE: "file",
       TOKEN_FILE: tokenFile,
       ALLOWED_ORIGINS: "http://localhost:3000",
-      // Startup requires these since Phase 3B (accounts tier), but no phase-2
-      // scenario touches accounts/Studio — dummies keep this run hermetic.
-      SUPABASE_URL: "http://127.0.0.1:1",
-      SUPABASE_SERVICE_ROLE_KEY: "e2e-dummy-key",
     },
   });
 

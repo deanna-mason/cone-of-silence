@@ -16,7 +16,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { PodcastPanelState } from "@/components/PodcastPanel";
 import type { CallBus } from "@/hooks/useCallSession";
-import { getSessionSnapshot } from "@/lib/authApi";
+import { readTakeLabel, subscribeTakeLabel } from "@/lib/takeLabel";
 import { soundKlaxon } from "@/lib/podcast/klaxon";
 import { buildRecordGraph, type RecordGraph } from "@/lib/podcast/recordGraph";
 import { TakeRecorder, type RecorderFault } from "@/lib/podcast/recorder";
@@ -65,23 +65,23 @@ function writeLastTakeId(takeId: string): void {
 }
 
 // ---------------------------------------------------------------------
-// Client-only mount reads (auth session + the stored last-take id), sourced
+// Client-only mount reads (the take label + the stored last-take id), sourced
 // from useSyncExternalStore instead of a mount effect. Both are localStorage
 // reads, so the SERVER snapshot is null and React resyncs to the real value
 // right after hydration — the same "blank on the server, real on the client"
 // contract the old effect had. Neither store has a native change event: the
 // no-op subscribe preserves the old "read once, then follow React's own
-// render schedule" behavior (same idiom as app/account and app/studio).
+// render schedule" behavior (same idiom as app/studio).
 // Both snapshots are primitives (string | null), so they are referentially
-// stable by value; the session read goes through authApi's cached
-// getSessionSnapshot rather than getSession (which re-parses per call).
+// stable by value. "My codename" is the host's local take label
+// (lib/takeLabel), which has its own subscription.
 // ---------------------------------------------------------------------
 function noopSubscribe(): () => void {
   return () => {};
 }
 
-function getUsernameSnapshot(): string | null {
-  return getSessionSnapshot()?.username ?? null;
+function getTakeLabelSnapshot(): string | null {
+  return readTakeLabel();
 }
 
 function getNullServerSnapshot(): null {
@@ -115,7 +115,7 @@ export interface PodcastTake {
   /** This host's OWN codename — the same value announced via pod/hello.
    *  Task 11's episode exchange needs it to identify the SENDER on the
    *  wire (an offer's `from` must be the sender's own identity, not the
-   *  partner's — CONTROLLER RULING D8). Null until the auth session
+   *  partner's — CONTROLLER RULING D8). Null until the take-label
    *  store yields a value (a useSyncExternalStore read, ~195). */
   myCodename: string | null;
   /** This side's recorder byte counts, video and audio counted separately —
@@ -145,7 +145,7 @@ export interface PodcastTake {
 }
 
 export interface PodcastTakeArgs {
-  /** logged-in && in-room — false means the hook holds no resources at all. */
+  /** studio-pass holder && in-room — false means the hook holds no resources at all. */
   enabled: boolean;
   bus: CallBus;
   /** Data channel availability. The hello announcement rides its rising edge:
@@ -174,7 +174,7 @@ export interface PodcastTakeArgs {
  * Chrome-on-desktop only: the tape needs a directory handle (File System
  * Access) and a MediaRecorder that can actually produce the container. Never
  * runs during SSR — the guard returns false on the server, and the panel is
- * only mounted after the page's auth effect has run on the client.
+ * only mounted once the room page is running on the client.
  */
 function detectSupport(): boolean {
   if (typeof window === "undefined") return false;
@@ -205,9 +205,9 @@ export function usePodcastTake(args: PodcastTakeArgs): PodcastTake {
   const peerKey = peerIds.join("|");
 
   const [supported] = useState(detectSupport);
-  // Auth + last-take probes: SSR-safe client-only reads (see the snapshot
+  // Take-label + last-take probes: SSR-safe client-only reads (see the snapshot
   // helpers above). The vault probe is async and stays an effect below.
-  const username = useSyncExternalStore(noopSubscribe, getUsernameSnapshot, getNullServerSnapshot);
+  const takeLabel = useSyncExternalStore(subscribeTakeLabel, getTakeLabelSnapshot, getNullServerSnapshot);
   // readLastTakeId's own try/catch also covers a blocked or corrupt store.
   const storedLastTakeId = useSyncExternalStore(
     noopSubscribe,
@@ -598,8 +598,8 @@ export function usePodcastTake(args: PodcastTakeArgs): PodcastTake {
   // also tears down whatever take it was driving.
   // ---------------------------------------------------------------------
   useEffect(() => {
-    if (!enabled || !supported || !username) return;
-    const coordinator = new TakeCoordinator(bus, username, {
+    if (!enabled || !supported || !takeLabel) return;
+    const coordinator = new TakeCoordinator(bus, takeLabel, {
       onPartnerCodename: (name) => setPartnerCodename(name),
       // Still required by TakeCoordinator, and the wire still PARSES an
       // inbound `phones` (a partner on an older build sends it, and rejecting
@@ -698,7 +698,7 @@ export function usePodcastTake(args: PodcastTakeArgs): PodcastTake {
     // coordinator survives re-renders — rebuilding it mid-take would drop
     // the handshake on the floor.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [enabled, supported, username, bus]);
+  }, [enabled, supported, takeLabel, bus]);
 
   // ---------------------------------------------------------------------
   // The hello announcement. It rides the data channel opening rather than
@@ -779,7 +779,7 @@ export function usePodcastTake(args: PodcastTakeArgs): PodcastTake {
         partnerCodename,
       };
     }
-    if (!enabled || !username || peerCount !== 1) return { kind: "not-two", count: peerCount + 1 };
+    if (!enabled || !takeLabel || peerCount !== 1) return { kind: "not-two", count: peerCount + 1 };
     if (vaultPerm !== "granted") {
       return { kind: "vault-needed", permission: vaultPerm === "prompt" ? "prompt" : "unset" };
     }
@@ -817,7 +817,7 @@ export function usePodcastTake(args: PodcastTakeArgs): PodcastTake {
   return {
     panel,
     partnerCodename,
-    myCodename: username,
+    myCodename: takeLabel,
     bytes: streamBytes,
     lastTakeId,
     faultedThisTake,

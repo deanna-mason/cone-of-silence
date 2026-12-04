@@ -79,11 +79,8 @@ async function spawnServer(tokenFile) {
       ...process.env,
       PORT: String(PORT),
       ADMIN_SECRET,
-      TOKEN_STORE: "file",
       TOKEN_FILE: tokenFile,
       ALLOWED_ORIGINS: BASE,
-      SUPABASE_URL: "http://127.0.0.1:1",
-      SUPABASE_SERVICE_ROLE_KEY: "e2e-dummy-key",
     },
   });
   let stdout = "";

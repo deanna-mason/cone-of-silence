@@ -6,7 +6,6 @@ import request from "supertest";
 import { createApp } from "../src/http/app.js";
 import { FileTokenStore } from "../src/tokens/fileStore.js";
 import { StoreUnavailableError, type TokenStore } from "../src/tokens/types.js";
-import { FakeAccountStore, FakeRecordingStore } from "./fakes.js";
 
 const SECRET = "correct-horse-battery-staple";
 const auth = { Authorization: `Bearer ${SECRET}` };
@@ -14,15 +13,10 @@ const auth = { Authorization: `Bearer ${SECRET}` };
 async function setup(storeOverride?: TokenStore) {
   const dir = await mkdtemp(join(tmpdir(), "cos-crud-"));
   const store = storeOverride ?? (await FileTokenStore.open(join(dir, "tokens.json")));
-  const uploadDir = await mkdtemp(join(tmpdir(), "cos-crud-uploads-"));
   const app = createApp({
     store,
-    accounts: new FakeAccountStore(),
     adminSecret: SECRET,
     allowedOrigins: [],
-    recordings: new FakeRecordingStore(),
-    uploadDir,
-    runner: { kick() {} },
   });
   return { app, store };
 }
@@ -38,14 +32,14 @@ describe("admin CRUD", () => {
     expect(JSON.stringify(list.body)).not.toContain(res.body.token);
   });
 
-  it("mints a signup token when kind is given", async () => {
+  it("mints a studio-invite when kind is given", async () => {
     const { app } = await setup();
     const res = await request(app)
       .post("/admin/tokens")
       .set(auth)
-      .send({ label: "invite", kind: "signup" });
+      .send({ label: "invite", kind: "studio-invite" });
     expect(res.status).toBe(201);
-    expect(res.body.grant.kind).toBe("signup");
+    expect(res.body.grant.kind).toBe("studio-invite");
   });
 
   it("rejects a bogus kind with 400", async () => {

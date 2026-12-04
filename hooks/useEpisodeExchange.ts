@@ -64,7 +64,7 @@ export interface EpisodeExchange {
 }
 
 export interface EpisodeExchangeArgs {
-  enabled: boolean; // authed && in-room && supported (same gate as the take hook)
+  enabled: boolean; // in-room && supported (same gate as the take hook)
   xfer: XferPort;
   // Task 6 (5D): the session's derived xfer key (lib/crypto/derive.ts's
   // RoomCryptoKeys.xferKey) — null only for the brief window before

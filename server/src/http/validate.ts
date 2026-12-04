@@ -1,3 +1,5 @@
+import type { TokenKind } from "../tokens/types.js";
+
 /** Trimmed 1–64 chars, no control characters. Returns null when invalid. */
 export function parseLabel(value: unknown): string | null {
   if (typeof value !== "string") return null;
@@ -8,8 +10,10 @@ export function parseLabel(value: unknown): string | null {
 }
 
 /** Recognized token kinds; returns null for anything else (including missing/other types). */
-export function parseKind(value: unknown): "room-creation" | "signup" | null {
-  return value === "room-creation" || value === "signup" ? value : null;
+export function parseKind(value: unknown): TokenKind | null {
+  return value === "room-creation" || value === "studio-invite" || value === "studio"
+    ? value
+    : null;
 }
 
 /** True when body is a plain object with exactly the given keys. */

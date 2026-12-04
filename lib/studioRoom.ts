@@ -1,5 +1,5 @@
 // lib/studioRoom.ts
-// A "pinned" Studio room: the standing podcast room a logged-in host returns to
+// A "pinned" Studio room: the standing podcast room a studio-pass holder returns to
 // from Studio home (flow B). RoomKeys live in localStorage — convenience, never
 // authority (the server still gates room creation). The E2EE secret it carries
 // NEVER reaches any server: it stays in the fragment/localStorage only, exactly
@@ -45,8 +45,8 @@ export function pinStudioRoom(keys: RoomKeys): void {
     // entered (2026-08-05 defect 5 — "Night Desk · Last convened 03 Aug"
     // about a brand-new room). Re-pinning the SAME room keeps both, including
     // across a re-key, where roomId is stable and only the secret moves.
-    // Done here rather than in any caller so it holds for the account page's
-    // first-run invite path too.
+    // Done here rather than in any caller so it holds for the lobby's
+    // studio-invite arrival path too.
     const previous = readStudioRoom();
     if (previous && previous.roomId !== keys.roomId) {
       localStorage.removeItem(NAME_KEY);
@@ -146,22 +146,4 @@ export function readLastConvened(): string | null {
   } catch {
     return null;
   }
-}
-
-export interface InviteFragment {
-  signupToken: string;
-  room: RoomKeys;
-}
-
-/** Parses the combined first-run invite fragment `#invite=<token>&r=<id>&s=<secret>`.
- *  Returns null unless the signup token AND both room keys are well-formed. */
-export function parseInviteFragment(hash: string): InviteFragment | null {
-  const params = new URLSearchParams(hash.replace(/^#/, ""));
-  const signupToken = params.get("invite") ?? "";
-  const roomId = params.get("r") ?? "";
-  const secret = params.get("s") ?? "";
-  if (!TOKEN_RE.test(signupToken) || !TOKEN_RE.test(roomId) || !TOKEN_RE.test(secret)) {
-    return null;
-  }
-  return { signupToken, room: { roomId, secret } };
 }

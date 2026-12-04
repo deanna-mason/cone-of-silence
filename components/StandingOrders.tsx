@@ -1,7 +1,7 @@
 "use client";
 
-// Studio Home — "Standing Orders" (Exhibit A, approved 2026-08-03). A logged-in
-// host's standing studio: one glowing action (Enter the Studio, reusing
+// Studio Home — "Standing Orders" (Exhibit A, approved 2026-08-03). A host's
+// standing studio: one glowing action (Enter the Studio, reusing
 // RoomControls' Initiate Contact idiom exactly) over a Transfer of Custody
 // device handoff. Fully client-only — the E2EE room secret only ever moves
 // between the URL fragment and localStorage, never to a server.
@@ -11,8 +11,8 @@
 // exists; hiding it locally after 5 minutes does not revoke it, and nothing
 // server-side enforces single use. See docs/drills/podcast-dress-rehearsal.md.
 //
-// This surface is the logged-in landing on /studio (above the recordings
-// library) — Deanna's confirmed home for it (the mockup's /home was not adopted).
+// This surface is the landing card on /studio — Deanna's confirmed home for it
+// (the mockup's /home was not adopted).
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { buildInviteLink, type RoomKeys } from "@/lib/roomLink";
@@ -239,13 +239,12 @@ export default function StandingOrders({ room }: { room: RoomKeys }) {
                 {copied ? "LINK COPIED" : copyFailed ? "COPY FAILED — SELECT MANUALLY" : "Copy link"}
               </button>
             </div>
-            {/* This link opens /room directly — it does NOT pin a studio, and
-                the Identity Desk (/account) cannot read it: that page parses a
-                different fragment (#invite=…&r=&s=). The room also only exists
-                on the server while someone is seated in it (30s grace, see
-                server/src/rooms/registry.ts), so a link opened cold reports
-                "This Corridor Is Dark". Both facts were missing from the old
-                copy, which sent hosts hunting for somewhere to paste it. */}
+            {/* This link opens /room directly — it does NOT pin a studio. The
+                room also only exists on the server while someone is seated in
+                it (30s grace, see server/src/rooms/registry.ts), so a link
+                opened cold reports "This Corridor Is Dark". Both facts were
+                missing from the old copy, which sent hosts hunting for
+                somewhere to paste it. */}
             <p className="mt-3 font-body text-xs italic text-ink-soft">
               Stay in the studio, then open this link on your other device. It walks straight in.
               <br />

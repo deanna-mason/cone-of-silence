@@ -9,7 +9,7 @@
 // encryption on, and a wiretap on the raw wire bytes proves the ciphertext
 // never carries the plaintext.
 //
-// Harness/bootstrap idiom copied from e2e/phase5b-e2e.js (login/vault-picker
+// Harness/bootstrap idiom copied from e2e/phase5b-e2e.js (studio seeding/vault-picker
 // stubs, spawnServer, kill+respawn-in-place recovery, the cos-xfer
 // createDataChannel proxy idiom) and e2e/phase5a-e2e.js (EXECUTABLE
 // resolution, launch args, mkRoomKeys/inviteUrl, the RTCPeerConnection-
@@ -197,7 +197,7 @@ function figcaption(page, text) {
   return page.locator("figcaption", { hasText: text });
 }
 
-/** A logged-in host: session seeded, the Vault picker stub (phase5a/5b
+/** A studio host (seedStudio runs before the room is entered): the Vault picker stub (phase5a/5b
  *  idiom), PLUS two harness-only wiretaps, neither of which touches any
  *  production file (see the header's deviation notes):
  *   - window.__pcs: every RTCPeerConnection the page constructs, in
@@ -216,10 +216,6 @@ async function newHostPage(browser, codename, marker) {
       // D25 (see header note 3): no transform API is forced here any more —
       // detectE2eeApi() runs exactly as production does, which now selects
       // "encoded-streams" first (the branch this gate actually proves).
-      localStorage.setItem(
-        "cos-session",
-        JSON.stringify({ session: "e2e-fake", username: codename, expiresAt: "2030-01-01T00:00:00.000Z" }),
-      );
       window.showDirectoryPicker = async () => {
         const root = await navigator.storage.getDirectory();
         return root.getDirectoryHandle(vaultDirName, { create: true });
@@ -334,11 +330,8 @@ async function spawnServer(tokenFile) {
       ...process.env,
       PORT: String(PORT),
       ADMIN_SECRET,
-      TOKEN_STORE: "file",
       TOKEN_FILE: tokenFile,
       ALLOWED_ORIGINS: "http://localhost:3000",
-      SUPABASE_URL: "http://127.0.0.1:1",
-      SUPABASE_SERVICE_ROLE_KEY: "e2e-dummy-key",
     },
   });
 
@@ -378,15 +371,36 @@ async function spawnServer(tokenFile) {
   return child;
 }
 
-async function mintToken() {
+/** Mints a token of `kind` through the admin API (room-creation by default). */
+async function mintToken(kind = "room-creation") {
   const res = await fetch(`http://localhost:${PORT}/admin/tokens`, {
     method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${ADMIN_SECRET}` },
-    body: JSON.stringify({ label: "phase5d-e2e" }),
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${ADMIN_SECRET}`,
+    },
+    body: JSON.stringify({ label: "phase5d-e2e", kind }),
   });
   if (!res.ok) throw new Error(`mint failed: ${res.status} ${await res.text()}`);
   const { token } = await res.json();
   return token;
+}
+
+/** Makes a host a studio member: the studio pass, the pinned studio room and a
+ *  take label (which is also the name the partner sees) go straight into
+ *  localStorage, the same keys lib/studioPass.ts, lib/studioRoom.ts and
+ *  lib/takeLabel.ts read. Podcast mode needs all three. The page must be on
+ *  the app origin first, so this visits the lobby. */
+async function seedStudio(page, { pass, keys, label }) {
+  await page.goto(`${BASE}/`);
+  await page.evaluate(
+    ({ pass, keys, label }) => {
+      localStorage.setItem("cos-studio-token", pass);
+      localStorage.setItem("cos-studio-room", JSON.stringify({ roomId: keys.roomId, secret: keys.secret }));
+      localStorage.setItem("cos-take-label", label);
+    },
+    { pass, keys, label },
+  );
 }
 
 function waitPod(page, value, timeoutMs) {
@@ -614,7 +628,8 @@ async function seedMarkerFixture(page, takeDir, partBytes, marker) {
 
   try {
     server = await spawnServer(tokenFile);
-    const token = await mintToken();
+    const passA = await mintToken("studio");
+    const passB = await mintToken("studio");
 
     browser = await chromium.launch({
       executablePath: EXECUTABLE,
@@ -632,8 +647,10 @@ async function seedMarkerFixture(page, takeDir, partBytes, marker) {
     const { context: ctxA, page: pageA } = await newHostPage(browser, CODENAME_A, PLAINTEXT_MARKER);
     const { context: ctxB, page: pageB } = await newHostPage(browser, CODENAME_B, PLAINTEXT_MARKER);
 
-    await pageA.goto(`${BASE}/`);
-    await pageA.evaluate((t) => localStorage.setItem("cos-create-token", t), token);
+    // Both hosts are studio members: A's pass lets it create the pinned studio
+    // room; B needs one only to unlock podcast mode.
+    await seedStudio(pageA, { pass: passA, keys, label: CODENAME_A });
+    await seedStudio(pageB, { pass: passB, keys, label: CODENAME_B });
 
     // ---- Setup: A creates the room, B joins under the SAME secret ----
     await enterGreenRoomAndProceed(pageA, url);

@@ -12,14 +12,15 @@ import type { NextConfig } from "next";
 //     'unsafe-eval' in prod: no client WebAssembly, no eval; the E2EE worker is
 //     a bundled ES module (lib/webrtc/e2ee.worker.ts).
 //   - style-src 'unsafe-inline': next/font/google injects inline @font-face
-//     <style>, plus React inline style={{}} attributes (e.g. VideoTile,
-//     RecordingRow).
+//     <style>, plus React inline style={{}} attributes (e.g. VideoTile).
 //   - img-src data: — the SVG seal is a data:image/svg+xml url() in
 //     app/globals.css; blob: — waveform.png is fetched then rendered via
-//     URL.createObjectURL (components/RecordingRow.tsx).
+//     URL.createObjectURL. (No known user of blob: images remains
+//     since the old recordings list was removed; kept as-is, do not tighten
+//     without checking.)
 //   - font-src 'self': next/font/google self-hosts woff2 under /_next/static/media.
 //   - media-src blob:: recorded audio/video plays back from
-//     URL.createObjectURL blobs (RecordingRow <audio>, take/episode playback);
+//     URL.createObjectURL blobs (take/episode playback);
 //     MediaRecorder output (lib/podcast/recorder.ts). Live tiles use srcObject
 //     MediaStream, which CSP does not gate.
 //   - worker-src 'self' blob:: E2EE worker via
@@ -27,8 +28,7 @@ import type { NextConfig } from "next";
 //     — Next serves it same-origin; blob: is defensive for bundler-wrapped workers.
 //   - connect-src: same-origin RSC + the trusted-postman API over https and the
 //     signaling WebSocket over wss (lib/config.ts → NEXT_PUBLIC_API_URL /
-//     NEXT_PUBLIC_SIGNALING_URL = api.coneofsilence.app). No Supabase origin:
-//     the client never talks to Supabase directly — only the server does. STUN/
+//     NEXT_PUBLIC_SIGNALING_URL = api.coneofsilence.app). STUN/
 //     TURN are intentionally omitted: current Chrome/Firefox do NOT gate WebRTC
 //     ICE/STUN/TURN transport via connect-src (it is not a fetch). If a future
 //     browser starts enforcing it, add: stun.l.google.com turn.coneofsilence.app.

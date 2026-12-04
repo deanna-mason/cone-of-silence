@@ -7,7 +7,7 @@
 //
 // Harness/bootstrap idiom copied from e2e/phase2-e2e.js: this script owns the
 // signaling server's lifecycle (spawns it on :8787 with a throwaway file
-// store + test-only admin secret, hermetic Supabase dummies), requires Next
+// store + test-only admin secret), requires Next
 // dev already serving :3000, and drives playwright-core against a pinned
 // Chromium build.
 //
@@ -31,9 +31,11 @@
 // Vault picker cannot be automated: every host context stubs
 // window.showDirectoryPicker to hand back an OPFS (navigator.storage.
 // getDirectory()) subdirectory, which satisfies the real vault/writer code
-// path (lib/podcast/vault.ts, lib/podcast/recorder.ts) end to end. Login is
-// seeded by writing the `cos-session` localStorage key directly (client-side
-// gate only — no server call in the recorder path).
+// path (lib/podcast/vault.ts, lib/podcast/recorder.ts) end to end. There are no
+// accounts: each host is made a studio member by minting a `studio` pass through
+// the admin API and seeding `cos-studio-token`, `cos-studio-room` and
+// `cos-take-label` via page.evaluate (seedStudio). Podcast mode needs all three.
+// Hand-run only; not run in CI.
 //
 // DEVIATIONS FROM THE BRIEF'S LITERAL CHECK TEXT (both confirmed against the
 // shipped, already-tested source — not bugs introduced or fixed here; see
@@ -158,7 +160,7 @@ async function newGuestPage(browser) {
   return { context, page: await context.newPage() };
 }
 
-/** A logged-in host: session seeded, RTCPeerConnection debug mirror, AND the
+/** A studio host (seeded by seedStudio before navigating to the room): RTCPeerConnection debug mirror, AND the
  *  Vault picker stub (window.showDirectoryPicker -> an OPFS subdirectory).
  *  Each context's OPFS is isolated by Playwright storage partitioning, so A
  *  and B never collide on the "cos-vault" name. */
@@ -175,14 +177,6 @@ async function newHostPage(browser, codename) {
           return pc;
         },
       });
-
-      // Client-side gate only (getSession() in lib/authApi.ts) — no server
-      // call in the recorder path, so a fabricated far-future session is
-      // sufficient to unlock podcast mode.
-      localStorage.setItem(
-        "cos-session",
-        JSON.stringify({ session: "e2e-fake", username: codename, expiresAt: "2030-01-01T00:00:00.000Z" }),
-      );
 
       // The Vault picker cannot be automated. Hand back an OPFS-backed
       // subdirectory instead — the real writer code path (PartWriter,
@@ -215,7 +209,7 @@ async function newHostPage(browser, codename) {
 // Remote tiles are every figure except the self tile ("You") and the empty
 // seat, whose caption is the invite instruction ("Copy Invite to fill this
 // seat"). NOTE this departs from phase2-e2e.js's
-// `/^Agent \d$/` label filter: here A and B are both logged in, so once the
+// `/^Agent \d$/` label filter: here A and B both hold studio passes, so once the
 // podcast hello handshake completes (fast — rides the data channel's rising
 // edge) a two-peer remote tile's label swaps from "Agent 2" to the peer's
 // CODENAME (app/room/page.tsx), which that regex would no longer match.
@@ -287,13 +281,8 @@ async function spawnServer(tokenFile) {
       ...process.env,
       PORT: String(PORT),
       ADMIN_SECRET,
-      TOKEN_STORE: "file",
       TOKEN_FILE: tokenFile,
       ALLOWED_ORIGINS: "http://localhost:3000",
-      // Startup requires these since Phase 3B (accounts tier); this scenario
-      // never touches accounts/Studio — dummies keep the run hermetic.
-      SUPABASE_URL: "http://127.0.0.1:1",
-      SUPABASE_SERVICE_ROLE_KEY: "e2e-dummy-key",
     },
   });
 
@@ -323,18 +312,36 @@ async function spawnServer(tokenFile) {
   return child;
 }
 
-async function mintToken() {
+/** Mints a token of `kind` through the admin API (room-creation by default). */
+async function mintToken(kind = "room-creation") {
   const res = await fetch(`http://localhost:${PORT}/admin/tokens`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
       Authorization: `Bearer ${ADMIN_SECRET}`,
     },
-    body: JSON.stringify({ label: "phase5a-e2e" }),
+    body: JSON.stringify({ label: "phase5a-e2e", kind }),
   });
   if (!res.ok) throw new Error(`mint failed: ${res.status} ${await res.text()}`);
   const { token } = await res.json();
   return token;
+}
+
+/** Makes a host a studio member: the studio pass, the pinned studio room and a
+ *  take label (which is also the name the partner sees) go straight into
+ *  localStorage, the same keys lib/studioPass.ts, lib/studioRoom.ts and
+ *  lib/takeLabel.ts read. Podcast mode needs all three. The page must be on
+ *  the app origin first, so this visits the lobby. */
+async function seedStudio(page, { pass, keys, label }) {
+  await page.goto(`${BASE}/`);
+  await page.evaluate(
+    ({ pass, keys, label }) => {
+      localStorage.setItem("cos-studio-token", pass);
+      localStorage.setItem("cos-studio-room", JSON.stringify({ roomId: keys.roomId, secret: keys.secret }));
+      localStorage.setItem("cos-take-label", label);
+    },
+    { pass, keys, label },
+  );
 }
 
 // ---------------------------------------------------------------------
@@ -460,7 +467,8 @@ async function stopSelfVideoTrack(page) {
 
   try {
     server = await spawnServer(tokenFile);
-    const token = await mintToken();
+    const passA = await mintToken("studio");
+    const passB = await mintToken("studio");
 
     browser = await chromium.launch({
       executablePath: EXECUTABLE,
@@ -478,9 +486,10 @@ async function stopSelfVideoTrack(page) {
     const { context: ctxA, page: pageA } = await newHostPage(browser, CODENAME_A);
     const { context: ctxB, page: pageB } = await newHostPage(browser, CODENAME_B);
 
-    // A holds the creation token (localStorage is per-origin — set it on :3000 first).
-    await pageA.goto(`${BASE}/`);
-    await pageA.evaluate((t) => localStorage.setItem("cos-create-token", t), token);
+    // Both hosts are studio members: A's pass lets it create the pinned studio
+    // room; B needs one only to unlock podcast mode.
+    await seedStudio(pageA, { pass: passA, keys: mainKeys, label: CODENAME_A });
+    await seedStudio(pageB, { pass: passB, keys: mainKeys, label: CODENAME_B });
 
     // ---- Setup: A creates the room, B joins, mesh flows both ways ----
     await enterGreenRoomAndProceed(pageA, mainUrl);

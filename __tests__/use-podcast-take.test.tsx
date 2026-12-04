@@ -59,20 +59,6 @@ const H = vi.hoisted(() => {
   return { log, state };
 });
 
-vi.mock("@/lib/authApi", () => {
-  // The hook reads the session through getSessionSnapshot in a
-  // useSyncExternalStore, so this return MUST be referentially stable — a
-  // fresh object literal per call re-renders forever. (The real
-  // getSessionSnapshot caches on the raw localStorage string for the same
-  // reason.) Held in the factory closure: vi.mock factories are hoisted above
-  // every top-level binding in this file.
-  const session = { session: "s", username: "Nightingale", expiresAt: "2099-01-01" };
-  return {
-    getSession: vi.fn(() => ({ session: "s", username: "Nightingale", expiresAt: "2099-01-01" })),
-    getSessionSnapshot: vi.fn(() => session),
-  };
-});
-
 vi.mock("@/lib/podcast/klaxon", () => ({ soundKlaxon: vi.fn() }));
 
 vi.mock("@/lib/podcast/vault", () => ({
@@ -270,6 +256,7 @@ describe("usePodcastTake", () => {
     H.state.deferStop = false;
     H.state.resolveDeferredStop = null;
     localStorage.clear(); // isolate cos-last-take across tests
+    localStorage.setItem("cos-take-label", "Nightingale"); // my codename
     vi.mocked(soundKlaxon).mockClear();
     // Testing Library sets this around its own wrappers and restores it after;
     // the bare `act` in tick()/rerender paths needs it to stay set.
@@ -345,6 +332,15 @@ describe("usePodcastTake", () => {
 
     expect(pair.sentLog.filter((e) => e.from === 0)).toHaveLength(0);
     expect(view.result.current.panel).toEqual({ kind: "not-two", count: 1 });
+  });
+
+  it("(a2) with no take label the coordinator never starts", async () => {
+    localStorage.removeItem("cos-take-label");
+    const { pair, view } = await setup({ peerIds: [] });
+    await tick(2_000);
+
+    expect(pair.sentLog.filter((e) => e.from === 0)).toHaveLength(0);
+    expect(view.result.current.myCodename).toBeNull();
   });
 
   it("(b) reports the head count when the room is not exactly two agents", async () => {

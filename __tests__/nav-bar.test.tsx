@@ -7,14 +7,20 @@ import NavBar from "@/components/NavBar";
 
 afterEach(cleanup);
 
-const DESTINATIONS = ["Lobby", "Studio", "Account"];
+const DESTINATIONS = ["Lobby", "Studio"];
 
 describe("NavBar", () => {
-  test("desktop link row always renders all four destinations", () => {
+  test("desktop link row always renders both destinations", () => {
     render(<NavBar />);
     for (const label of DESTINATIONS) {
       expect(screen.getAllByRole("link", { name: label }).length).toBeGreaterThanOrEqual(1);
     }
+  });
+
+  test("the nav links are exactly Lobby and Studio (plus the wordmark home link)", () => {
+    render(<NavBar />);
+    const names = screen.getAllByRole("link").map((a) => a.textContent);
+    expect(names.filter((n) => n !== "CONE OF SILENCE")).toEqual(["Lobby", "Studio"]);
   });
 
   test("the mobile menu toggle opens/closes the dropdown and exposes every destination", () => {

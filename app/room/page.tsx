@@ -14,7 +14,7 @@ import DevicePicker from "@/components/DevicePicker";
 import InCallDeviceBar from "@/components/InCallDeviceBar";
 
 // The podcast deck (recorder, Tape Vault, exchange, tone marks) is a heavy
-// slice only two logged-in hosts ever use — code-split it so guests and plain
+// slice only two studio-pass hosts ever use — code-split it so guests and plain
 // callers never download it. next/dynamic = React.lazy + Suspense; the `loading`
 // fallback genuinely renders while the chunk arrives (sized to the panel's row
 // to avoid layout shift).
@@ -34,7 +34,9 @@ import { usePodcastTake } from "@/hooks/usePodcastTake";
 import { useSpeaking } from "@/hooks/useSpeaking";
 import { SELF_SPEAKER, useSpeakerLatch } from "@/hooks/useSpeakerLatch";
 import { mergePanel, useEpisodeExchange } from "@/hooks/useEpisodeExchange";
-import { getSessionSnapshot } from "@/lib/authApi";
+import { TakeLabelField } from "@/components/TakeLabelField";
+import { isInStudio, subscribeStudioPass } from "@/lib/studioPass";
+import { readTakeLabel, subscribeTakeLabel } from "@/lib/takeLabel";
 import type { CallStatus } from "@/lib/webrtc/session";
 import { screenHasAudio } from "@/lib/webrtc/screenShare";
 import {
@@ -47,12 +49,7 @@ import {
   type RoomKeys,
 } from "@/lib/roomLink";
 import { type MediaFailure } from "@/lib/webrtc/media";
-import {
-  pinStudioRoom,
-  readStudioName,
-  readStudioRoomSnapshot,
-  subscribeStudioRoom,
-} from "@/lib/studioRoom";
+import { subscribeStudioRoom } from "@/lib/studioRoom";
 
 type Stage = "parsing" | "no-channel" | "green-room" | "in-room";
 
@@ -138,19 +135,16 @@ function isCallFailure(status: CallStatus): status is CallFailure {
   return status in CALL_FAILURE_COPY;
 }
 
-// No native "session changed" event to subscribe to, and nothing on this page
-// writes one — the no-op subscribe keeps the old mount effect's "read it, then
-// follow React's own render schedule" behavior. The snapshot is a boolean, so
-// it is referentially stable by value; the server one is false because the
-// server render must never touch localStorage (see the comment at its use).
-function noopSubscribe() {
-  return () => {};
-}
-function getAuthedSnapshot(): boolean {
-  return getSessionSnapshot() != null;
-}
-function getAuthedServerSnapshot(): boolean {
-  return false;
+// Podcast tools follow the studio: a pass in this browser AND this room being
+// the pinned studio, so either store changing must re-render. The server
+// snapshot is false — the server render never touches localStorage.
+function subscribeStudio(cb: () => void): () => void {
+  const offPass = subscribeStudioPass(cb);
+  const offRoom = subscribeStudioRoom(cb);
+  return () => {
+    offPass();
+    offRoom();
+  };
 }
 
 export default function RoomPage() {
@@ -159,13 +153,6 @@ export default function RoomPage() {
   const [keys, setKeys] = useState<RoomKeys | null>(null);
   const [copied, setCopied] = useState(false);
   const [copyFailed, setCopyFailed] = useState(false);
-  // Derived from the store, NOT latched. The old `useState(false)` tracked
-  // "have I clicked this during this page load" rather than "is this room my
-  // studio", so walking into your own standing studio still offered to pin it
-  // (found live 2026-08-05). Server snapshot is null — the SSR contract this
-  // file already keeps for `authed`.
-  const pinnedStudio = useSyncExternalStore(subscribeStudioRoom, readStudioRoomSnapshot, () => null);
-  const [replaceArmed, setReplaceArmed] = useState(false);
   const [forceRelay, setForceRelay] = useState(false);
   const media = useLocalMedia(stage === "green-room" || stage === "in-room");
   const call = useCallSession(keys, media.stream, stage === "in-room", forceRelay);
@@ -178,11 +165,17 @@ export default function RoomPage() {
   const selfSpeaking = useSpeaking(media.stream);
   const { lastSpeaker, noteSpeaker } = useSpeakerLatch(selfSpeaking);
 
-  // Podcast mode is for logged-in hosts only; anonymous guests get the plain
-  // call. Read through a store with a `false` server snapshot so the server
-  // render never touches localStorage — React resyncs to the real value right
-  // after hydration, the same flip the old mount effect produced.
-  const authed = useSyncExternalStore(noopSubscribe, getAuthedSnapshot, getAuthedServerSnapshot);
+  // Podcast tools exist only in the host's own studio room — never in a hosted
+  // room, even in a browser holding both tokens. Needs a take label too (the
+  // name that travels on takes); until it is set the panel is replaced by the
+  // label field.
+  const inStudio = useSyncExternalStore(
+    subscribeStudio,
+    () => isInStudio(keys?.roomId),
+    () => false,
+  );
+  const takeLabel = useSyncExternalStore(subscribeTakeLabel, readTakeLabel, () => null);
+  const podcastOn = inStudio && takeLabel != null;
   // usePodcastTake's holdRolls and useEpisodeExchange's takeActive each want
   // the OTHER hook's live output in the same render — a genuine two-hook
   // cycle. Bridged with one render's lag via a ref (same idiom as the
@@ -192,7 +185,7 @@ export default function RoomPage() {
   // most one commit stale is harmless.
   const exchangeBusyRef = useRef(false);
   const podcast = usePodcastTake({
-    enabled: authed && stage === "in-room",
+    enabled: podcastOn && stage === "in-room",
     bus: call.bus,
     dcOpen: call.dcOpen,
     peerIds: call.peers.map((p) => p.peerId),
@@ -243,7 +236,7 @@ export default function RoomPage() {
     // "supported" isn't in usePodcastTake's public surface — panel.kind
     // stays "unsupported" forever on an unsupported browser (derivePanel's
     // very first check), so it doubles as that signal here.
-    enabled: authed && stage === "in-room" && podcast.panel.kind !== "unsupported",
+    enabled: podcastOn && stage === "in-room" && podcast.panel.kind !== "unsupported",
     xfer: call.bus.xfer,
     xferKey: call.xferKey,
     peerIds: call.peers.map((p) => p.peerId),
@@ -313,9 +306,8 @@ export default function RoomPage() {
     } catch {
       // clipboard blocked — CallControls' own button only knows "Copy
       // Invite"/"Link Secured ✓" (it's a component owned elsewhere), so the
-      // visible signal lives here instead: the same role="alert" idiom this
-      // file's sibling page (app/studio/page.tsx's uploadError/listError)
-      // already uses for a failure the user needs to notice and act on.
+      // visible signal lives here instead: a role="alert" notice, for a
+      // failure the user needs to notice and act on.
       setCopyFailed(true);
       window.setTimeout(() => setCopyFailed(false), 2000);
     }
@@ -326,20 +318,6 @@ export default function RoomPage() {
     clearStashedRoomKeys();
     router.push("/");
   }
-
-  // Pin this room as the host's standing Studio room (flow B). The E2EE secret
-  // only ever moves from localStorage/fragment into localStorage — no network.
-  function pinStudio() {
-    if (!keys) return;
-    pinStudioRoom(keys);
-    setReplaceArmed(false);
-  }
-
-  // Which of the three honest states the pin control is in. Compared on
-  // roomId: the secret can be re-keyed for the same room without that making
-  // it a different studio.
-  const isThisRoomPinned = Boolean(keys && pinnedStudio?.roomId === keys.roomId);
-  const replacesAnotherStudio = Boolean(pinnedStudio) && !isThisRoomPinned;
 
   if (stage === "parsing") {
     return <p className="kicker text-ink-soft">Decrypting channel…</p>;
@@ -459,62 +437,6 @@ export default function RoomPage() {
             {media.camOn ? "Lens Open" : "Lens Capped"}
           </button>
         </div>
-        {authed && (
-          <div>
-            {isThisRoomPinned ? (
-              // Already yours — a statement with somewhere to go, not a dead
-              // button. This is also what a fresh pin resolves to.
-              <p className="kicker flex flex-wrap items-center justify-between gap-2 border border-brass/40 px-4 py-3 text-ink-soft">
-                <span className="text-signal">✓ This is your standing studio</span>
-                <Link href="/studio" className="transition hover:text-signal">
-                  Studio ➔
-                </Link>
-              </p>
-            ) : replaceArmed ? (
-              // Two-step, because the stored secret is the only way back into
-              // the studio being replaced.
-              <div className="border border-vermilion/60 p-4">
-                <p className="font-body text-sm text-ink">
-                  ✕ This replaces{" "}
-                  <span className="italic">{readStudioName() ?? "Standing Studio"}</span>. Its link
-                  is the only way back in — keep it before you continue.
-                </p>
-                <div className="mt-4 flex flex-wrap gap-3">
-                  <button
-                    type="button"
-                    onClick={pinStudio}
-                    className="kicker border border-vermilion/60 px-4 py-2 text-vermilion transition hover:bg-vermilion hover:text-cream"
-                  >
-                    Replace it
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setReplaceArmed(false)}
-                    className="kicker border border-ink-faint/30 px-4 py-2 text-ink-soft transition hover:border-brass hover:text-signal"
-                  >
-                    Keep {readStudioName() ?? "Standing Studio"}
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <>
-                <button
-                  type="button"
-                  onClick={replacesAnotherStudio ? () => setReplaceArmed(true) : pinStudio}
-                  className="kicker w-full border border-ink-faint/30 py-3 text-ink-soft transition hover:border-brass hover:text-signal"
-                >
-                  {replacesAnotherStudio
-                    ? "Make this my standing studio instead"
-                    : "Make this my standing studio"}
-                </button>
-                <p className="mt-2 font-body text-xs italic text-ink-soft">
-                  It waits for you under Studio — walk back in any time, with no invite link to dig
-                  up.
-                </p>
-              </>
-            )}
-          </div>
-        )}
         <button
           type="button"
           onClick={() => setStage("in-room")}
@@ -616,7 +538,8 @@ export default function RoomPage() {
 
   return (
     <div className="flex h-[calc(100svh-7rem)] min-h-[20rem] flex-col gap-3">
-      {authed && (
+      {inStudio && !takeLabel && <TakeLabelField />}
+      {podcastOn && (
         <PodcastPanel
           state={(() => {
             const merged = mergePanel(podcast.panel, exchange);

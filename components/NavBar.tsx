@@ -7,7 +7,6 @@ import ThemeToggle from "@/components/ThemeToggle";
 const LINKS = [
   { href: "/", label: "Lobby" },
   { href: "/studio", label: "Studio" },
-  { href: "/account", label: "Account" },
 ];
 
 // The kicker links (Special_Elite at 0.32em tracking) are expensive: back when
@@ -15,7 +14,8 @@ const LINKS = [
 // testers), and adding DAY / NIGHT pushed the row to 799px — wider than the
 // max-w-3xl container's 720px of inner width, which gave EVERY page a
 // horizontal scrollbar from 640px to ~838px (measured; iPad portrait clipped
-// "NIGHT" mid-word). Retiring /brainstorm bought that width back.
+// "NIGHT" mid-word). Retiring /brainstorm bought that width back, and
+// having just two links, so the row has ample slack.
 //
 // So the collapse point is lg, not sm: below 1024px the whole set — links and
 // theme toggle — lives in a menu button + absolute dropdown, and the nav BAR
@@ -55,7 +55,7 @@ export default function NavBar() {
             </Fragment>
           ))}
           {/* A hairline rule, not another "/": the toggle is a setting, not a
-              fourth destination, and the rule says so. mx-2 on top of the row
+              third destination, and the rule says so. mx-2 on top of the row
               gap widens the gutter on BOTH sides of the rule past the 20px
               between links, so the toggle reads as its own group rather than
               crowding the rule. */}

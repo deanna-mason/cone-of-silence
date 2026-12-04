@@ -1,7 +1,19 @@
 "use client";
 
 import { useState } from "react";
+import { parseCreateHash } from "@/lib/createToken";
+import { parseStudioInviteHash } from "@/lib/studioPass";
 import { buildRoomHash, createRoomKeys, parseInviteLink } from "@/lib/roomLink";
+
+function lobbyFragment(pasted: string): string | null {
+  let url: URL;
+  try {
+    url = new URL(pasted.trim());
+  } catch {
+    return null;
+  }
+  return parseStudioInviteHash(url.hash) || parseCreateHash(url.hash) ? url.hash : null;
+}
 
 // Case-file actions: create (invitation-gated) and a one-gesture join. Room
 // entry is a FULL page load — window.location.assign — because the hash router
@@ -15,6 +27,16 @@ export default function RoomControls({ canCreate }: { canCreate: boolean }) {
   }
 
   function accessChannel() {
+    // A studio invite or host-token link pasted here belongs to the lobby's
+    // fragment handlers, not the room. Hand it over with a full page load.
+    const lobbyHash = lobbyFragment(invite);
+    if (lobbyHash) {
+      window.location.assign(`/${lobbyHash}`);
+      // We are already on "/", so assign() alone is only a hash change and the
+      // lobby's mount effect would never see the new fragment.
+      if (window.location.pathname === "/") window.location.reload?.();
+      return;
+    }
     const keys = parseInviteLink(invite);
     if (!keys) {
       setRejected(true);

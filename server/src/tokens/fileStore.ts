@@ -66,17 +66,22 @@ export class FileTokenStore implements TokenStore {
       );
     }
 
-    // Legacy rows predate the kind column — normalize to the prior behavior.
-    parsed.grants = parsed.grants.map((g) => ({ ...g, kind: g.kind ?? "room-creation" }));
+    // Legacy rows: missing kind was room-creation; "signup" became studio-invite.
+    parsed.grants = parsed.grants.map((g) => {
+      const kind = (g.kind as string | undefined) === "signup" ? "studio-invite" : g.kind;
+      return { ...g, kind: kind ?? "room-creation" };
+    });
 
     return new FileTokenStore(path, parsed);
   }
 
   private async save(): Promise<void> {
     try {
-      await mkdir(dirname(this.path), { recursive: true });
+      await mkdir(dirname(this.path), { recursive: true, mode: 0o700 });
       const tmp = `${this.path}.tmp`;
-      await writeFile(tmp, JSON.stringify(this.data, null, 2));
+      await writeFile(tmp, JSON.stringify(this.data, null, 2), {
+        mode: 0o600,
+      });
       await rename(tmp, this.path); // atomic — no torn files on crash
     } catch (err) {
       throw new StoreUnavailableError(
@@ -111,13 +116,14 @@ export class FileTokenStore implements TokenStore {
 
   async verify(
     token: string,
-    opts?: { touch?: boolean; kind?: TokenKind },
+    opts?: { touch?: boolean; kind?: TokenKind | readonly TokenKind[] },
   ): Promise<VerifyResult> {
     const hash = hashToken(token);
     const grant = this.data.grants.find((g) => g.tokenHash === hash);
     if (!grant) return { ok: false, reason: "invalid" };
     if (grant.revokedAt) return { ok: false, reason: "revoked" };
-    if (grant.kind !== (opts?.kind ?? "room-creation")) return { ok: false, reason: "invalid" };
+    const allowed = [opts?.kind ?? "room-creation"].flat();
+    if (!allowed.includes(grant.kind)) return { ok: false, reason: "invalid" };
     if (opts?.touch !== false) {
       grant.lastUsedAt = new Date().toISOString();
       await this.save();
@@ -148,7 +154,7 @@ export class FileTokenStore implements TokenStore {
   async redeem(token: string): Promise<VerifyResult> {
     const hash = hashToken(token);
     const grant = this.data.grants.find((g) => g.tokenHash === hash);
-    if (!grant || grant.kind !== "signup") return { ok: false, reason: "invalid" };
+    if (!grant || grant.kind !== "studio-invite") return { ok: false, reason: "invalid" };
     if (grant.revokedAt) return { ok: false, reason: "revoked" };
     grant.revokedAt = new Date().toISOString();
     grant.lastUsedAt = grant.revokedAt;

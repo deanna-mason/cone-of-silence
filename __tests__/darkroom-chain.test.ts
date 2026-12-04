@@ -1,7 +1,5 @@
 // @vitest-environment node
 import { describe, it, expect } from "vitest";
-import fs from "node:fs";
-import { fileURLToPath } from "node:url";
 
 import { DarkroomError } from "../scripts/darkroom/errors.mjs";
 import {
@@ -12,8 +10,6 @@ import {
   mixMeasureArgs,
   mixApplyArgs,
 } from "../scripts/darkroom/chain.mjs";
-
-const FFMPEG_ARGS_TS_PATH = fileURLToPath(new URL("../server/src/studio/ffmpegArgs.ts", import.meta.url));
 
 const REAL_JSON = `{
     "input_i" : "-23.71",
@@ -60,34 +56,8 @@ function fakeRunner(stderr: string) {
   };
 }
 
-describe("chain.mjs — studio parity", () => {
-  it("PARITY: chainFilter matches server/src/studio/ffmpegArgs.ts for model 'm.rnnn'", async () => {
-    const server = await import("../server/src/studio/ffmpegArgs");
-    expect(chainFilter("m.rnnn")).toBe(server.chainFilter("m.rnnn"));
-    // server.LOUDNORM_TARGET is a module-private const (never exported) —
-    // pinned instead via the two tests below: a live-import parity pin on
-    // the exported measureArgs (which embeds LOUDNORM_TARGET char-for-char
-    // in its -af string) plus a source-text extraction of the bare literal.
-  });
-
-  it("PARITY: measureStem's argv (no drift filter) equals server.measureArgs(input, model) — transitively pins LOUDNORM_TARGET", async () => {
-    const server = await import("../server/src/studio/ffmpegArgs");
-    const runner = fakeRunner(cannedStderr(REAL_JSON));
-
-    await measureStem(runner, "/tmp/in.webm", "server/models/std.rnnn");
-
-    expect(runner.calls[0]).toEqual(server.measureArgs("/tmp/in.webm", "server/models/std.rnnn"));
-  });
-
-  it("LOUDNORM_TARGET source-text pin: dark.LOUDNORM_TARGET matches the private constant's literal in ffmpegArgs.ts", () => {
-    const source = fs.readFileSync(FFMPEG_ARGS_TS_PATH, "utf8");
-    const match = source.match(/const LOUDNORM_TARGET = "([^"]+)";/);
-    if (!match) {
-      throw new Error(
-        "LOUDNORM_TARGET declaration shape changed in server/src/studio/ffmpegArgs.ts — update this pin's regex",
-      );
-    }
-    expect(LOUDNORM_TARGET).toBe(match[1]);
+describe("chain.mjs — loudnorm target", () => {
+  it("LOUDNORM_TARGET is pinned to the studio-grade literal", () => {
     expect(LOUDNORM_TARGET).toBe("loudnorm=I=-16:TP=-1.5:LRA=11");
   });
 });

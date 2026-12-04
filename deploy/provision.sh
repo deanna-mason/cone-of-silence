@@ -7,7 +7,7 @@ export DEBIAN_FRONTEND=noninteractive
 apt-get update
 apt-get upgrade -y
 
-# 2 GB swap (1 GB droplet + ffmpeg need the headroom)
+# 2 GB swap (headroom on a 1 GB droplet)
 if [ ! -f /swapfile ]; then
   fallocate -l 2G /swapfile && chmod 600 /swapfile
   mkswap /swapfile && swapon /swapfile
@@ -32,8 +32,8 @@ curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt' \
 apt-get update
 apt-get install -y caddy
 
-# ffmpeg (Phase 3B pipeline) + rsync (deploys)
-apt-get install -y ffmpeg rsync
+# rsync (deploys)
+apt-get install -y rsync
 
 # coturn (Phase 4A TURN relay) — /etc/turnserver.conf is installed by deploy.sh
 apt-get install -y coturn
@@ -41,11 +41,10 @@ ufw allow 3478/udp && ufw allow 3478/tcp && ufw allow 49160:49200/udp
 
 # App user + directories
 id -u cos &>/dev/null || useradd --system --create-home --shell /usr/sbin/nologin cos
-mkdir -p /opt/cone-of-silence/{server,models,uploads}
+mkdir -p /opt/cone-of-silence/server
 chown -R cos:cos /opt/cone-of-silence
+install -d -m 700 -o cos -g cos /opt/cone-of-silence/data
 
 echo "=== versions ==="
-node -v; caddy version; ffmpeg -version | head -1
+node -v; caddy version
 turnserver --version | head -1 || true
-echo "=== arnndn available? ==="
-ffmpeg -hide_banner -filters 2>/dev/null | grep arnndn || echo "MISSING arnndn — STOP and flag"
