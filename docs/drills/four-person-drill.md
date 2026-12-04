@@ -22,7 +22,7 @@ at-capacity test, not a seat.
 | 2 | One person talks | Brass glow on their tile everywhere else |
 | 3 | Everyone mutes one other person (corner Mute), then unmutes | Muter alone stops hearing them (the muted person still hears everyone); tile dims with ◇ Muted — Unmute; unmute restores |
 | 4 | One phone: wifi OFF for ~10 s, then back ON | Their tile shows ◈ Signal Lost after ~3 s, then heals on its own. If anyone had them muted, they return audible (reconnect resets mute — by design) |
-| 5 | Operator: `ssh root@143.110.227.84 systemctl restart cone-server` | "Signal lost — re-establishing…", then the call returns within ~90 s, no fresh invites |
+| 5 | Operator: `ssh root@<server-ip> systemctl restart cone-server` | "Signal lost — re-establishing…", then the call returns within ~90 s, no fresh invites |
 | 6 | One person force-quits the browser | Their tile disappears for everyone within ~1 min |
 | 7 | That person re-opens the invite | They're back in the call |
 | 8 | All four rejoin with `?forceTurn=1` inserted before the `#` in the invite | Call works relay-only; `chrome://webrtc-internals` active candidate pair reads relay/relay (flag is lost on refresh — re-add it) |

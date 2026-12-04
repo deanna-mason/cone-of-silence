@@ -18,15 +18,15 @@ E2EE: media frames and episode chunks are AES-GCM under keys derived from the ne
 | Image | Ubuntu 24.04 LTS x64 |
 | Size | Basic Regular $6/mo — 1 GB RAM / 1 vCPU / 25 GB SSD + 2 GB swapfile |
 | Hostname | cone-of-silence |
-| Public IPv4 | 143.110.227.84 |
-| SSH | `ssh root@143.110.227.84` (key `deanna-laptop`, ~/.ssh/id_ed25519) |
+| Public IPv4 | <server-ip> |
+| SSH | `ssh <user>@<server-ip>` |
 
 ## DNS (Squarespace → Domains → coneofsilence.app → DNS)
 
 | Host | Type | Data | TTL |
 | --- | --- | --- | --- |
-| api | A | 143.110.227.84 | 30 min |
-| turn | A | 143.110.227.84 | 30 min |
+| api | A | <server-ip> | 30 min |
+| turn | A | <server-ip> | 30 min |
 | @ | A | 76.76.21.21 (Vercel) | 30 min |
 | www | CNAME | cname.vercel-dns.com | 30 min |
 
@@ -71,7 +71,7 @@ apex 308-redirects to it. Both origins are in ALLOWED_ORIGINS.
 ## Routine deploy (after code changes)
 
 ```bash
-bash deploy/deploy.sh 143.110.227.84
+bash deploy/deploy.sh <server-ip>
 ```
 
 Before every deploy, check `TOKEN_FILE` is set in `/opt/cone-of-silence/server/.env`

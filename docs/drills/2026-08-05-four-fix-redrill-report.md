@@ -1,6 +1,6 @@
 # Four-fix re-drill run — 2026-08-05 (evening)
 
-Deanna + Lily, live site, Vercel Production `8d263a6`. The drill owed by
+Deanna + Guest, live site, Vercel Production `8d263a6`. The drill owed by
 `2026-08-05-throwaway-drill-report.md`, run from `four-fix-redrill.md`.
 
 Four of the six proofs landed. One is unreachable by design (as predicted).
@@ -12,11 +12,11 @@ them demo-threatening.
 | Fix | Block | Result |
 |---|---|---|
 | 1a — take-state re-sync (ghost-pin release) | B | **PASS** — restart mid-take, both sides self-healed, Cut ended the reel on **both** simultaneously |
-| 1b — orphan self-cut on hello | C | **PASS** — force-quit, rejoined, Lily's side cut itself on reconnect without her touching anything |
+| 1b — orphan self-cut on hello | C | **PASS** — force-quit, rejoined, Guest's side cut itself on reconnect without her touching anything |
 | 2a — interrupted card reads in full | D | **PASS** — full message readable, no ellipsis |
 | 2b — "Transmission Held" | E | **Not attempted** — both sides now heal too fast to win the race. Matches the card's predicted "unreachable live, healed at source by fix 1." Unit-test-covered only |
 | 3 — camera re-attach path | F5–F7 | **FAIL** (see finding 2). Its *second* half — live device lists — **PASS**: the replugged camera appeared without rejoining |
-| 4 — two-way audio after reconnect | F2–F3 | **PASS** — camera unplugged, Lily dropped wifi, and after recovery both could still hear each other. The original one-way audio loss did not reproduce |
+| 4 — two-way audio after reconnect | F2–F3 | **PASS** — camera unplugged, Guest dropped wifi, and after recovery both could still hear each other. The original one-way audio loss did not reproduce |
 
 Outstanding: D4 (resume → deliver) never ran — new finding 1 broke the call
 first. Block C's vault parts are not yet verified (see "Owed" below).
@@ -28,15 +28,15 @@ first. Block C's vault parts are not yet verified (see "Owed" below).
 **Severity: demo-threatening** — the call did not recover on its own, and the
 only fix was for the host who *never left* to leave.
 
-Lily dropped wifi during the transfer; Deanna saw signal-lost, then the
-interrupted card (as designed). When Lily turned wifi back **on** — without
+Guest dropped wifi during the transfer; Deanna saw signal-lost, then the
+interrupted card (as designed). When Guest turned wifi back **on** — without
 leaving the room — the two sides came back with contradictory views:
 
-- **Lily:** one agent in the room, and Deanna's line reported cut.
-- **Deanna:** two agents present, Lily's picture frozen, no audio or video.
+- **Guest:** one agent in the room, and Deanna's line reported cut.
+- **Deanna:** two agents present, Guest's picture frozen, no audio or video.
 
 Neither side recovered. Deanna left and rejoined via the `/studio` pinned-room
-nav and found Lily still sitting in the room — Lily had never left.
+nav and found Guest still sitting in the room — Guest had never left.
 
 This is the *call-layer* twin of the bug fix 1a just fixed in the take layer:
 a reconnect re-mints the peer id, one side keeps a link to the ghost, and the
@@ -44,11 +44,11 @@ rosters diverge. Fix 1a repaired the take protocol's pin; nothing repaired the
 mesh's.
 
 **Not yet root-caused — do not guess at it.** The asymmetry (Deanna retained a
-stale Lily, Lily never saw Deanna at all) is not explained by the client
+stale Guest, Guest never saw Deanna at all) is not explained by the client
 source alone, and the honest next step is evidence, not a patch: re-run this
 one step with `journalctl -u cone-server -f` open on the droplet and
 `chrome://webrtc-internals` on both Macs, and capture the roster the server
-actually sends each side on Lily's rejoin.
+actually sends each side on Guest's rejoin.
 
 Note this did **not** reproduce in blocks B or F, where wifi drops recovered
 cleanly. The distinguishing condition is an episode transfer in flight.
@@ -85,18 +85,18 @@ this take*, not on the banner currently being visible.
 
 ### 3. A link built without a video sender can never gain one
 
-**This is why the camera never came back for Lily**, and it is a regression
+**This is why the camera never came back for Guest**, and it is a regression
 introduced by fix 4.
 
 Observed: after the replug, Deanna selected the iPhone camera (it was already
-the default) — no video for Lily. She stopped recording, switched to the
-MacBook camera — **she could see herself**, Lily still could not. Switched
-back to the iPhone camera — she could see herself again, Lily still could not.
-Lily left and rejoined; Lily could see her immediately. Deanna never left.
+the default) — no video for Guest. She stopped recording, switched to the
+MacBook camera — **she could see herself**, Guest still could not. Switched
+back to the iPhone camera — she could see herself again, Guest still could not.
+Guest left and rejoined; Guest could see her immediately. Deanna never left.
 
 Deanna's read that the Continuity Camera hadn't re-armed on the phone is a
 good catch but is ruled out by her own next step: the MacBook camera produced
-a working local self-view that Lily still never received. Local capture was
+a working local self-view that Guest still never received. Local capture was
 fine throughout; the track was not reaching the peer.
 
 `replaceStream` (`lib/webrtc/peer.ts:248`) only swaps tracks on senders that
@@ -113,11 +113,11 @@ for (const sender of this.pc.getSenders()) {
 It never *adds* a sender — and `attachSenderTransform`'s own comment states
 the rule: "Senders are only ever created here (construction's addTrack loop)."
 
-Fix 4 made construction skip ended tracks. So the link Lily rebuilt on
+Fix 4 made construction skip ended tracks. So the link Guest rebuilt on
 reconnect — built while Deanna's camera was unplugged and its video track
 ended — has **no video sender at all**. Every later camera pick calls
 `replaceStream`, which finds no video sender and silently does nothing.
-Rebuilding the link is the only recovery, which is precisely why *Lily*
+Rebuilding the link is the only recovery, which is precisely why *Guest*
 rejoining fixed it and Deanna's switching never did.
 
 Fix 4 traded a hard failure (the ended track took the whole link down, killing
@@ -171,10 +171,10 @@ dismissing sets `dismissedKey`, clearing empties `faults`, and either drops
 `faultShown` to false and the panel back to `rolling`. Pre-fix that re-locked
 the bar; it did not. The latch holds.
 
-**Fix 3** proved out end to end: with the camera unplugged, Lily dropped wifi
+**Fix 3** proved out end to end: with the camera unplugged, Guest dropped wifi
 and the call rebuilt the link; Deanna then replugged and picked the iPhone
-camera, and **Lily saw her on it with neither side rejoining**. A mic swap
-propagated too — Lily heard the change. That is `replaceStream` adding a
+camera, and **Guest saw her on it with neither side rejoining**. A mic swap
+propagated too — Guest heard the change. That is `replaceStream` adding a
 sender to a live link and the far side decrypting it, which is exactly what
 the unit tests could not prove.
 
@@ -272,7 +272,7 @@ wifi-kill (local complete with both sidecars, but `remote/` holds audio and no
 video and there is no `episode.json` — a transfer that died in flight);
 `2314-f0a6` is a complete 182.34 s take that was never sent.
 
-**Lily's side — unambiguous PASS.** Four parts, every SHA-256 matching the
+**Guest's side — unambiguous PASS.** Four parts, every SHA-256 matching the
 manifest, concatenating in manifest order into 64.14 s that decodes start to
 finish with **zero errors and zero warnings**, no PTS discontinuity across the
 part boundary, and **both tone marks present** — start onset 0.393 s, end

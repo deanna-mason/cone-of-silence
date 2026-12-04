@@ -9,9 +9,9 @@
 >
 > | This sheet's item | Actual outcome |
 > |---|---|
-> | **Part 1** — prove findings 2 and 3 live | **PASS, 18:29** (`befad8b`). Device bar stayed reachable for the rest of a faulted take; a device swap added a video sender the rebuilt link never had, and Lily saw it with neither side rejoining. See `2026-08-05-four-fix-redrill-report.md` → "Re-drill of block F". |
+> | **Part 1** — prove findings 2 and 3 live | **PASS, 18:29** (`befad8b`). Device bar stayed reachable for the rest of a faulted take; a device swap added a video sender the rebuilt link never had, and Guest saw it with neither side rejoining. See `2026-08-05-four-fix-redrill-report.md` → "Re-drill of block F". |
 > | **Part 2** — capture evidence for finding 1 (roster desync) | **DEFERRED by Deanna, 19:43** (`f56ff44`). Deliberately **not** in the final submission; still an open, un-root-caused bug — see "Known limitation" below. |
-> | "Still owed": Block C vault parts | **VERIFIED, 19:59** (`3661802`). Lily's tape whole — four parts, all SHA-256 matching, both tone marks. Deanna's side passes only vacuously (see that report's Block C section). |
+> | "Still owed": Block C vault parts | **VERIFIED, 19:59** (`3661802`). Guest's tape whole — four parts, all SHA-256 matching, both tone marks. Deanna's side passes only vacuously (see that report's Block C section). |
 > | "Still owed": D4 (resume → deliver) | **PASS, 19:43** (`f56ff44`). Resume Transmission picked up the parked transfer and delivered the episode in full. |
 >
 > **Known limitation, still open and staying open:** the **reconnect roster
@@ -30,7 +30,7 @@
 >    two part rotations (>2 min) into a take.
 > 3. The finding-1 evidence capture above, whenever Deanna picks it back up.
 
-One sitting, two parts. Deanna + Lily, two Macs, Continuity Camera on
+One sitting, two parts. Deanna + Guest, two Macs, Continuity Camera on
 **Deanna's** side.
 
 - **Part 1** proves the two fixes shipped tonight (findings 2 and 3).
@@ -68,7 +68,7 @@ Part 1 first — Part 2 deliberately ends in a broken call.
    open — open it now or the dump is empty.
 6. **Deanna only:** in a terminal —
    ```
-   ssh root@143.110.227.84
+   ssh root@<server-ip>
    journalctl -u cone-server -f | tee /tmp/desync-$(date +%H%M).log
    ```
 
@@ -79,37 +79,37 @@ Now both join the room.
 # Part 1 — prove tonight's two fixes
 
 The two fixes only demonstrate together: finding 2 is what lets you **reach**
-the camera picker, finding 3 is what makes your pick **reach Lily**. Testing
+the camera picker, finding 3 is what makes your pick **reach Guest**. Testing
 either alone looks like a failure.
 
 | # | Who | Do this | Expect |
 |---|---|---|---|
-| 1 | Deanna | Press **ROLL TAPE** | The pre-roll reminder appears (headphones + DND). Lily sees nothing — expected |
+| 1 | Deanna | Press **ROLL TAPE** | The pre-roll reminder appears (headphones + DND). Guest sees nothing — expected |
 | 2 | Deanna | Press **Confirm** | 3-2-1 countdown, then Reel Rolling on **both**. Tone mark audible on both |
 | 3 | both | Let it run ~30 s, talk a little | Gauges climbing on both, no fault banner |
-| 4 | Deanna | **Unplug the Continuity Camera** (or close the iPhone lid) | Within 3 s: Deanna reads `YOUR CAMERA DROPPED`, Lily reads `<Deanna's codename>: CAMERA DROPPED` |
+| 4 | Deanna | **Unplug the Continuity Camera** (or close the iPhone lid) | Within 3 s: Deanna reads `YOUR CAMERA DROPPED`, Guest reads `<Deanna's codename>: CAMERA DROPPED` |
 | 5 | Deanna | **Do NOT acknowledge yet.** Open **Equipment** | Mic + Camera pickers are interactive. *(This half already worked before tonight — it's the baseline)* |
 | 6 | Deanna | **Now acknowledge / stand down the alarm** | Banner clears, reel still rolling |
 | 7 | Deanna | Open **Equipment** again | **The pickers are STILL interactive.** ← **This is fix 2.** Before tonight, acknowledging re-locked them and this is exactly where you got stuck |
-| 8 | Lily | **Wifi OFF, wait for signal-lost on both, then wifi ON** | Call recovers. This rebuilds the link *while Deanna's camera is dead* — which is what creates the bug fix 3 repairs |
+| 8 | Guest | **Wifi OFF, wait for signal-lost on both, then wifi ON** | Call recovers. This rebuilds the link *while Deanna's camera is dead* — which is what creates the bug fix 3 repairs |
 | 9 | both | **Talk to each other. Confirm audio BOTH ways** | Each of you can hear the other. *(This is fix 4 from the last drill — re-confirming it survived tonight's changes)* |
 | 10 | Deanna | **Replug the Continuity Camera** | It appears in the camera list without rejoining |
 | 11 | Deanna | Select it in the picker | You see yourself |
-| 12 | **Lily** | **Say out loud whether you can see Deanna — and hold up fingers for her to count** | **Lily sees a real, moving picture.** ← **This is fix 3.** Neither of you rejoins |
+| 12 | **Guest** | **Say out loud whether you can see Deanna — and hold up fingers for her to count** | **Guest sees a real, moving picture.** ← **This is fix 3.** Neither of you rejoins |
 | 13 | Deanna | Cut | Both leave Reel Rolling; end tone on both |
 
 **Step 12 is the whole point of Part 1, and "the tile isn't blank" is not a
-pass.** Lily must see actual moving video. A sender added without its
+pass.** Guest must see actual moving video. A sender added without its
 encryption transform would look perfect on Deanna's self-view and arrive
-frozen or garbled on Lily's side — that is the specific failure I need ruled
+frozen or garbled on Guest's side — that is the specific failure I need ruled
 out, which is why she counts fingers rather than just saying "yeah I see you."
 
 **If step 7 fails** (pickers locked after acknowledging) → fix 2 didn't work.
 Stop, note it, skip to Part 2.
 
-**If step 12 fails** (Lily still can't see you) → fix 3 didn't work. Before
+**If step 12 fails** (Guest still can't see you) → fix 3 didn't work. Before
 anything else, have **both** of you save a webrtc-internals dump (Deanna) and
-your console logs, then note whether Lily *rejoining* restores it like last
+your console logs, then note whether Guest *rejoining* restores it like last
 time.
 
 ---
@@ -127,9 +127,9 @@ machines only become useful if I can line them up.
 |---|---|---|---|
 | 1 | Deanna | Roll a fresh short take (~60 s) — Roll Tape → Confirm — then Cut | |
 | 2 | either | **SEND EPISODE** | |
-| 3 | Lily | Once the progress row is climbing, **wifi OFF** | ★ |
+| 3 | Guest | Once the progress row is climbing, **wifi OFF** | ★ |
 | 4 | both | Wait for signal-lost / the interrupted card on both | |
-| 5 | Lily | **Wifi ON.** Change nothing else. **Neither of you leaves the room** | ★ |
+| 5 | Guest | **Wifi ON.** Change nothing else. **Neither of you leaves the room** | ★ |
 | 6 | both | **Wait a full 60 seconds. Do not refresh, do not leave, do not click** | |
 | 7 | both | Write down exactly what each side shows: the agent count, and the card text | ★ |
 
@@ -145,20 +145,20 @@ Leaving closes the connection and takes some of this with it.
    save as `~/Desktop/drill-evidence/webrtc-deanna.txt`
 2. **Both Macs:** Network → WS → click the connection → **Messages** sub-tab →
    right-click → **Save all as HAR with content** →
-   `~/Desktop/drill-evidence/ws-deanna.har` (Lily: `ws-lily.har`)
+   `~/Desktop/drill-evidence/ws-deanna.har` (Guest: `ws-lily.har`)
 3. **Both Macs:** Console tab → right-click → **Save as...** →
-   `~/Desktop/drill-evidence/console-deanna.log` (Lily: `console-lily.log`)
+   `~/Desktop/drill-evidence/console-deanna.log` (Guest: `console-lily.log`)
 4. **Deanna:** Ctrl-C the journalctl, then from your Mac:
    ```
-   scp root@143.110.227.84:/tmp/desync-*.log ~/Desktop/drill-evidence/
+   scp root@<server-ip>:/tmp/desync-*.log ~/Desktop/drill-evidence/
    ```
-5. Lily sends you her two files; put them in the same folder.
+5. Guest sends you her two files; put them in the same folder.
 
 ---
 
 ## What to tell me afterward
 
-1. Part 1: pass/fail for **step 7** and **step 12** specifically, in Lily's own
+1. Part 1: pass/fail for **step 7** and **step 12** specifically, in Guest's own
    words for 12.
 2. Part 2: what each side showed at step 7, and the starred times.
 3. That `~/Desktop/drill-evidence/` is populated.
@@ -168,7 +168,7 @@ Leaving closes the connection and takes some of this with it.
 - ~~Block C's vault parts were never verified — concatenate both sides' parts in
   sidecar order and confirm clean playback with both tone marks. Needs the
   parts exported out of the OPFS vault to disk first.~~ **DONE 2026-08-05 19:59
-  (`3661802`).** Lily's four parts hash-verify and concatenate clean with both
+  (`3661802`).** Guest's four parts hash-verify and concatenate clean with both
   tone marks. (The "export out of OPFS first" note was wrong — that vault is a
   real picked directory at `~/Documents/Podcast Reel/`.) One half of the
   force-quit contract remains unproven; see the banner.
