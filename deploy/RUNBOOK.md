@@ -115,7 +115,7 @@ Episode exchange over a relayed call moves ~3 GB through coturn per episode (DTL
 - [ ] Run `deploy.sh` (restarts the server).
 - [ ] Verify (step 6 above) and check `journalctl -u cone-server -n 5`.
 - [ ] Merge the PR to `main` so Vercel deploys the new frontend. The old site's login is dead until then, so do this within minutes of the server verify above.
-- [ ] Only now mint on /admin: a host token for Deanna, and Lily's invite. In Deanna's browser (studio already pinned, no pass yet) use **Get a pass for this browser** in the Studio section, NOT **Set up a studio**: that replaces the studio and everyone would need re-inviting. Old tokens do not carry over, and tokens minted before `TOKEN_FILE` is set would land in a different file.
+- [ ] Only now mint on /admin: a host token for Deanna, and Lily's invite. Fresh start (chosen 2026-12-04): in Deanna's browser use **Set up a studio** (new room keys plus a pass for this browser), then mint Lily a new studio invite. (**Get a pass for this browser** is only for keeping an already-pinned studio's keys.) Old tokens do not carry over, and tokens minted before `TOKEN_FILE` is set would land in a different file.
 - [ ] Remove the old keepalive and data: `rm -f /etc/cron.d/cos-keepalive /opt/cone-of-silence/keepalive.sh`; `rm -rf /opt/cone-of-silence/uploads /opt/cone-of-silence/models`; `apt-get remove ffmpeg`.
 - [ ] Last: pause or delete the Supabase project, and drop its keys from the password manager.
 
