@@ -45,7 +45,8 @@ export default function EpisodeStage({
   children: ReactNode;
 }) {
   return (
-    <div className="flex min-h-0 flex-1 items-center justify-center" style={{ containerType: "size" }}>
+    // Phones: a floor of 60svh (the room column scrolls below it); sm+: fill what's left.
+    <div className="flex min-h-0 flex-[1_0_60svh] items-center justify-center sm:flex-1" style={{ containerType: "size" }}>
       <div
         data-testid={staged ? "episode-stage" : undefined}
         className={`grid min-h-0 ${staged ? "grid-cols-2 grid-rows-1" : `gap-3 ${gridClass}`}`}

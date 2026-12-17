@@ -30,7 +30,7 @@ import { LensIcon, MicIcon } from "@/components/icons";
 import { useLocalMedia } from "@/hooks/useLocalMedia";
 import { useCallSession } from "@/hooks/useCallSession";
 import { useScreenShare } from "@/hooks/useScreenShare";
-import { usePodcastTake } from "@/hooks/usePodcastTake";
+import { detectPodcastSupport, usePodcastTake } from "@/hooks/usePodcastTake";
 import { useSpeaking } from "@/hooks/useSpeaking";
 import { SELF_SPEAKER, useSpeakerLatch } from "@/hooks/useSpeakerLatch";
 import { mergePanel, useEpisodeExchange } from "@/hooks/useEpisodeExchange";
@@ -50,6 +50,9 @@ import {
 } from "@/lib/roomLink";
 import { type MediaFailure } from "@/lib/webrtc/media";
 import { subscribeStudioRoom } from "@/lib/studioRoom";
+
+// The browser's recording capabilities never change mid-visit.
+const noSubscribe = () => () => {};
 
 type Stage = "parsing" | "no-channel" | "green-room" | "in-room";
 
@@ -175,7 +178,12 @@ export default function RoomPage() {
     () => false,
   );
   const takeLabel = useSyncExternalStore(subscribeTakeLabel, readTakeLabel, () => null);
-  const podcastOn = inStudio && takeLabel != null;
+  // Recording needs Chrome on a Mac (detectPodcastSupport). Elsewhere — a
+  // phone, Safari — the studio is an ordinary call: no take-label prompt and
+  // no panel, which could only ever say "Wrong Equipment" (12/17 phone
+  // sighting: that banner plus the prompt crushed the video to nothing).
+  const canRecord = useSyncExternalStore(noSubscribe, detectPodcastSupport, () => false);
+  const podcastOn = inStudio && canRecord && takeLabel != null;
   // usePodcastTake's holdRolls and useEpisodeExchange's takeActive each want
   // the OTHER hook's live output in the same render — a genuine two-hook
   // cycle. Bridged with one render's lag via a ref (same idiom as the
@@ -483,11 +491,17 @@ export default function RoomPage() {
   // (7/30 testers). svh is the stable chrome-visible height, so the grid
   // holds one size regardless of scroll. At a fixed 390×844 (headless e2e,
   // no retractable UA chrome) svh == dvh, so the pinned geometry is unchanged.
+  //
+  // Phones (12/17 sighting): alone, the empty seat is hidden below sm and
+  // your face takes the single row — half a phone screen for a placeholder
+  // was half the reason the face shrank to a sliver.
   const tileCount = 1 + Math.max(call.peers.length, 1);
   const gridClass =
-    tileCount <= 2
-      ? "grid-cols-1 grid-rows-[repeat(2,minmax(0,1fr))] sm:grid-cols-2 sm:grid-rows-[minmax(0,1fr)]"
-      : "grid-cols-2 grid-rows-[repeat(2,minmax(0,1fr))]";
+    call.peers.length === 0
+      ? "grid-cols-1 grid-rows-[minmax(0,1fr)] sm:grid-cols-2"
+      : tileCount <= 2
+        ? "grid-cols-1 grid-rows-[repeat(2,minmax(0,1fr))] sm:grid-cols-2 sm:grid-rows-[minmax(0,1fr)]"
+        : "grid-cols-2 grid-rows-[repeat(2,minmax(0,1fr))]";
   // The codename only identifies the OTHER half of a podcast pair — with a
   // fuller room it would label every tile the same. Shared by the face tile
   // and its screen tile so a share is attributable at a glance.
@@ -537,8 +551,12 @@ export default function RoomPage() {
   const headphonesNote = takeInProgress && screenAudioPlaying;
 
   return (
-    <div className="flex h-[calc(100svh-7rem)] min-h-[20rem] flex-col gap-3">
-      {inStudio && !takeLabel && <TakeLabelField />}
+    // Phones: min-height, not a fixed height — the video area below has a
+    // floor (flex-[1_0_60svh]) and the controls scroll under it rather than
+    // squeezing it (12/17: banners + wrapped buttons left the faces ~0px).
+    // sm+: the pinned no-scroll column as before.
+    <div className="flex min-h-[calc(100svh-7rem)] flex-col gap-3 sm:h-[calc(100svh-7rem)] sm:min-h-[20rem]">
+      {inStudio && canRecord && !takeLabel && <TakeLabelField />}
       {podcastOn && (
         <PodcastPanel
           state={(() => {
@@ -557,7 +575,7 @@ export default function RoomPage() {
           onDismissXfer={exchange.actions.dismiss}
         />
       )}
-      <header className="flex items-center justify-between">
+      <header className="flex flex-wrap items-center justify-between gap-x-3">
         <p className="kicker text-sienna">◈ Secure Channel</p>
         <p className="kicker text-ink-soft" aria-live="polite">
           {call.status === "reconnecting"
@@ -595,7 +613,9 @@ export default function RoomPage() {
                 caption is the only line that can say what to DO about it, and it
                 names the Copy Invite button two rows below (8/5 copy pass). */}
             {call.peers.length === 0 && (
-              <VideoTile fill stream={null} label="Copy Invite to fill this seat" />
+              <div className="hidden sm:contents">
+                <VideoTile fill stream={null} label="Copy Invite to fill this seat" />
+              </div>
             )}
           </>
         );
@@ -615,7 +635,7 @@ export default function RoomPage() {
           // column instead, so the screen area keeps the view's full height —
           // the strip's ~9rem was the difference between squinting and
           // reading (8/11 second live-test round).
-          <div className="flex min-h-0 flex-1 flex-col gap-3 sm:flex-row">
+          <div className="flex min-h-0 flex-[1_0_60svh] flex-col gap-3 sm:flex-1 sm:flex-row">
             <div
               className={`grid min-h-0 flex-1 gap-3 ${screenTiles.length > 1 ? "grid-cols-2" : "grid-cols-1"}`}
             >
