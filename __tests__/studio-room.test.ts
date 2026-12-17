@@ -5,9 +5,8 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   clearStudioRoom,
-  markConvened,
+  forgetLastConvened,
   pinStudioRoom,
-  readLastConvened,
   readStudioName,
   readStudioRoom,
   readStudioRoomSnapshot,
@@ -94,52 +93,59 @@ describe("studio name", () => {
   });
 });
 
-describe("last convened", () => {
-  it("is null before the studio is ever entered", () => {
-    expect(readLastConvened()).toBeNull();
+// The app no longer records when the studio is entered. Older builds left a
+// timestamp under this key; it is deleted, never written or read.
+describe("legacy last-convened stamp", () => {
+  const LEGACY = "cos-studio-last-convened";
+
+  it("forgetLastConvened removes the legacy key and leaves the studio alone", () => {
+    pinStudioRoom(KEYS);
+    setStudioName("Night Desk");
+    localStorage.setItem(LEGACY, "2026-12-04T15:55:00.000Z");
+
+    forgetLastConvened();
+
+    expect(localStorage.getItem(LEGACY)).toBeNull();
+    expect(readStudioRoom()).toEqual(KEYS);
+    expect(readStudioName()).toBe("Night Desk");
   });
 
-  it("records a parseable timestamp when marked", () => {
-    markConvened();
-    const at = readLastConvened();
-    expect(at).not.toBeNull();
-    expect(Number.isNaN(Date.parse(at!))).toBe(false);
+  it("is a no-op when there is nothing to remove", () => {
+    expect(() => forgetLastConvened()).not.toThrow();
+    expect(localStorage.getItem(LEGACY)).toBeNull();
   });
 
-  it("tolerates garbage", () => {
-    localStorage.setItem("cos-studio-last-convened", "not-a-date");
-    expect(readLastConvened()).toBeNull();
+  it("clearStudioRoom also removes it", () => {
+    pinStudioRoom(KEYS);
+    localStorage.setItem(LEGACY, "2026-12-04T15:55:00.000Z");
+    clearStudioRoom();
+    expect(localStorage.getItem(LEGACY)).toBeNull();
   });
 });
 
 // Defect 5 (2026-08-05 review): clearStudioRoom() has always cleared the name
-// and last-convened stamp alongside the room, but pinStudioRoom() did not — so
-// replacing your standing studio left the OLD studio's name and "Last convened"
-// stamp attached to the NEW room. Fixed at the store so it holds for every
+// alongside the room, but pinStudioRoom() did not — so replacing your standing
+// studio left the OLD studio's name attached to the NEW room. Fixed at the store so it holds for every
 // caller (green room AND the lobby's studio-invite arrival path), not just
 // whichever surface remembered to clean up.
-describe("name and stamp follow the room", () => {
-  it("pinning a DIFFERENT room clears the previous studio's name and stamp", () => {
+describe("name follows the room", () => {
+  it("pinning a DIFFERENT room clears the previous studio's name", () => {
     pinStudioRoom(KEYS);
     setStudioName("Night Desk");
-    markConvened();
 
     pinStudioRoom(OTHER_KEYS);
 
     expect(readStudioRoom()).toEqual(OTHER_KEYS);
     expect(readStudioName()).toBeNull();
-    expect(readLastConvened()).toBeNull();
   });
 
-  it("re-pinning the SAME room preserves its name and stamp", () => {
+  it("re-pinning the SAME room preserves its name", () => {
     pinStudioRoom(KEYS);
     setStudioName("Night Desk");
-    markConvened();
 
     pinStudioRoom(KEYS);
 
     expect(readStudioName()).toBe("Night Desk");
-    expect(readLastConvened()).not.toBeNull();
   });
 
   it("re-pinning the same roomId with a re-keyed secret is the same studio, not a new one", () => {

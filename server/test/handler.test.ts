@@ -23,14 +23,14 @@ class FakeSocket implements SignalSocket {
 }
 
 const grant: Grant = {
-  id: "1", label: "test", kind: "room-creation", createdAt: "2026-07-13T00:00:00Z", lastUsedAt: null, revokedAt: null,
+  id: "1", label: "test", kind: "room-creation", createdOn: "2026-07-13", revoked: false, used: false,
 };
 
 function stubStore(verify?: TokenStore["verify"]): TokenStore {
   const unused = () => Promise.reject(new Error("not used by the handler"));
   return {
     verify: verify ?? (async (token) => (token === GOOD ? { ok: true, grant } : { ok: false, reason: "invalid" })),
-    mint: unused, list: unused, listEvents: unused, relabel: unused,
+    mint: unused, list: unused, relabel: unused,
     revoke: unused, restore: unused, purge: unused,
   } as unknown as TokenStore;
 }

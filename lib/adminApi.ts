@@ -10,9 +10,11 @@ export interface Grant {
   id: string;
   label: string;
   kind: TokenKind;
-  createdAt: string;
-  lastUsedAt: string | null;
-  revokedAt: string | null;
+  /** UTC day the token was made, "YYYY-MM-DD". The server keeps no time of day and no record of use. */
+  createdOn: string;
+  revoked: boolean;
+  /** True only for a redeemed studio invite (which is also revoked). */
+  used: boolean;
 }
 
 export class AdminApiError extends Error {

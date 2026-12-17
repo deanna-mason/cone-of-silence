@@ -39,18 +39,16 @@ function notifyStudioRoomChange(): void {
 export function pinStudioRoom(keys: RoomKeys): void {
   if (!validKeys(keys)) return; // never pin garbage
   try {
-    // The name and the last-convened stamp describe the room they were set
-    // on. Replacing the studio with a DIFFERENT room must not leave the old
-    // studio's name and timestamp attached to a room the host has never
-    // entered (2026-08-05 defect 5 — "Night Desk · Last convened 03 Aug"
-    // about a brand-new room). Re-pinning the SAME room keeps both, including
-    // across a re-key, where roomId is stable and only the secret moves.
+    // The name describes the room it was set on. Replacing the studio with a
+    // DIFFERENT room must not leave the old studio's name attached to a room
+    // the host has never entered (2026-08-05 defect 5). Re-pinning the SAME
+    // room keeps it, including across a re-key, where roomId is stable and
+    // only the secret moves.
     // Done here rather than in any caller so it holds for the lobby's
     // studio-invite arrival path too.
     const previous = readStudioRoom();
     if (previous && previous.roomId !== keys.roomId) {
       localStorage.removeItem(NAME_KEY);
-      localStorage.removeItem(CONVENED_KEY);
     }
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ roomId: keys.roomId, secret: keys.secret }));
   } catch {
@@ -97,15 +95,14 @@ export function clearStudioRoom(): void {
   try {
     localStorage.removeItem(STORAGE_KEY);
     localStorage.removeItem(NAME_KEY);
-    localStorage.removeItem(CONVENED_KEY);
   } catch {
     // ignore
   }
+  forgetLastConvened();
   notifyStudioRoomChange();
 }
 
 const NAME_KEY = "cos-studio-name";
-const CONVENED_KEY = "cos-studio-last-convened";
 const NAME_MAX = 60;
 
 /** An editable, human name for the standing studio (e.g. "Night Desk"). An
@@ -129,21 +126,19 @@ export function readStudioName(): string | null {
   }
 }
 
-/** Stamps "now" as the last time the host walked into the standing room. */
-export function markConvened(): void {
-  try {
-    localStorage.setItem(CONVENED_KEY, new Date().toISOString());
-  } catch {
-    // ignore
-  }
-}
+// Older builds stamped the time the host last entered the studio here. We no
+// longer keep any record of when the app is used, so the studio surfaces
+// (StandingOrders, EnterStudio) call this on mount to delete any old stamp.
+// Those are the only components that ever wrote it, and they render on exactly
+// the browsers that could still hold one. Safe to remove once old installs
+// have had time to visit.
+const LEGACY_CONVENED_KEY = "cos-studio-last-convened";
 
-export function readLastConvened(): string | null {
+/** One-time cleanup: removes the legacy "last convened" timestamp. */
+export function forgetLastConvened(): void {
   try {
-    const raw = localStorage.getItem(CONVENED_KEY);
-    if (!raw || Number.isNaN(Date.parse(raw))) return null;
-    return raw;
+    localStorage.removeItem(LEGACY_CONVENED_KEY);
   } catch {
-    return null;
+    // storage unavailable — nothing stored to remove
   }
 }

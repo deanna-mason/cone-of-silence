@@ -7,7 +7,7 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { fireEvent } from "@testing-library/dom";
 import StandingOrders from "@/components/StandingOrders";
 import { buildInviteLink, type RoomKeys } from "@/lib/roomLink";
-import { readLastConvened, setStudioName } from "@/lib/studioRoom";
+import { setStudioName } from "@/lib/studioRoom";
 
 const ID = "A".repeat(22);
 const SECRET = "B".repeat(22);
@@ -39,18 +39,26 @@ test("renders the Enter the Studio CTA and no invented line telemetry", () => {
   expect(screen.getByRole("button", { name: /enter the studio/i })).toBeDefined();
   expect(screen.queryByText(/standing by/i)).toBeNull();
   expect(screen.getByText(/room for 4/i)).toBeDefined();
-  expect(screen.getByText(/last convened/i)).toBeDefined();
 });
 
-test("Enter the Studio marks convened and does a full-page load to the room link", () => {
+// The app keeps no record of when the studio is used (12/2026).
+test("shows no last-convened time and deletes the legacy stamp on mount", () => {
+  localStorage.setItem("cos-studio-last-convened", "2026-12-04T15:55:00.000Z");
+  render(<StandingOrders room={ROOM} />);
+  expect(screen.queryByText(/convened/i)).toBeNull();
+  expect(localStorage.getItem("cos-studio-last-convened")).toBeNull();
+});
+
+test("Enter the Studio records nothing and does a full-page load to the room link", () => {
   const assign = vi.fn();
   Object.defineProperty(window, "location", {
     configurable: true,
     value: { ...window.location, origin: "https://coneofsilence.app", assign },
   });
   render(<StandingOrders room={ROOM} />);
+  const before = { ...localStorage };
   fireEvent.click(screen.getByRole("button", { name: /enter the studio/i }));
-  expect(readLastConvened()).not.toBeNull();
+  expect({ ...localStorage }).toEqual(before);
   expect(assign).toHaveBeenCalledWith(buildInviteLink(ROOM, "https://coneofsilence.app"));
 });
 

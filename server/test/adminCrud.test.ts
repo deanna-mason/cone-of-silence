@@ -89,9 +89,9 @@ describe("admin CRUD", () => {
     const minted = await request(app).post("/admin/tokens").set(auth).send({ label: "carol" });
     const id = minted.body.grant.id;
     const revoked = await request(app).patch(`/admin/tokens/${id}`).set(auth).send({ revoked: true });
-    expect(revoked.body.grant.revokedAt).not.toBeNull();
+    expect(revoked.body.grant.revoked).toBe(true);
     const restored = await request(app).patch(`/admin/tokens/${id}`).set(auth).send({ revoked: false });
-    expect(restored.body.grant.revokedAt).toBeNull();
+    expect(restored.body.grant.revoked).toBe(false);
   });
 
   it("rejects a PATCH mixing label and revoked", async () => {
@@ -138,7 +138,6 @@ describe("admin CRUD", () => {
       mint: async () => { throw new StoreUnavailableError("db down"); },
       redeem: async () => { throw new StoreUnavailableError("db down"); },
       list: async () => { throw new StoreUnavailableError("db down"); },
-      listEvents: async () => { throw new StoreUnavailableError("db down"); },
       relabel: async () => { throw new StoreUnavailableError("db down"); },
       revoke: async () => { throw new StoreUnavailableError("db down"); },
       restore: async () => { throw new StoreUnavailableError("db down"); },

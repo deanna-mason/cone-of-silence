@@ -35,6 +35,15 @@ describe("privacy page", () => {
     expect(container.textContent).not.toMatch(/\S+@\S+\.\S+/);
   });
 
+  test("describes the token file as it is now: no usage times, no event log", () => {
+    const { container } = render(<PrivacyPage />);
+    const text = container.textContent ?? "";
+    expect(text).toContain("the day it was made");
+    expect(text).toContain("whether it has been revoked or used");
+    expect(text).toContain("no record of when a token is used");
+    expect(text).not.toMatch(/last used|last convened/i);
+  });
+
   test("footer links to /privacy", () => {
     // RootLayout renders <html>; walk its element tree rather than mounting it.
     const hrefs: string[] = [];

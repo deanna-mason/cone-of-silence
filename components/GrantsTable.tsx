@@ -14,13 +14,6 @@ const KIND_LABEL: Record<Grant["kind"], string> = {
   studio: "STUDIO PASS",
 };
 
-// A studio invite that has been redeemed carries BOTH revokedAt and lastUsedAt.
-function isUsedInvite(g: Grant): boolean {
-  return (
-    g.kind === "studio-invite" && g.revokedAt !== null && g.lastUsedAt !== null
-  );
-}
-
 export default function GrantsTable({
   secret,
   grants,
@@ -80,14 +73,14 @@ export default function GrantsTable({
             <tr className="kicker text-ink-soft">
               <th className="whitespace-nowrap py-0 pb-2 pr-4 last:pr-0">Label</th>
               <th className="whitespace-nowrap py-0 pb-2 pr-4 last:pr-0">Issued</th>
-              <th className="whitespace-nowrap py-0 pb-2 pr-4 last:pr-0">Last Used</th>
               <th className="whitespace-nowrap py-0 pb-2 pr-4 last:pr-0">Status</th>
               <th className="whitespace-nowrap py-0 pb-2 pr-4 last:pr-0">Actions</th>
             </tr>
           </thead>
           <tbody>
             {grants.map((g) => {
-              const used = isUsedInvite(g);
+              // A redeemed studio invite is both revoked and used; show it as used.
+              const used = g.used;
               return (
                 <tr key={g.id} className="border-t border-ink-faint/20">
                   <td className="py-2 pr-4 text-ink">
@@ -113,24 +106,13 @@ export default function GrantsTable({
                     )}
                   </td>
                   <td className="whitespace-nowrap py-2 pr-4 text-ink-soft">
-                    {new Date(g.createdAt).toLocaleDateString()}
-                  </td>
-                  <td
-                    className="whitespace-nowrap py-2 pr-4 text-ink-soft"
-                    title={
-                      g.lastUsedAt
-                        ? new Date(g.lastUsedAt).toLocaleString()
-                        : undefined
-                    }
-                  >
-                    {g.lastUsedAt
-                      ? new Date(g.lastUsedAt).toLocaleDateString()
-                      : "never"}
+                    {/* Shown verbatim: a UTC day, so no local-timezone shift. */}
+                    {g.createdOn}
                   </td>
                   <td className="whitespace-nowrap py-2 pr-4">
                     {used ? (
                       <span className="kicker text-ink-soft">USED</span>
-                    ) : g.revokedAt ? (
+                    ) : g.revoked ? (
                       <span className="kicker text-vermilion">REVOKED</span>
                     ) : g.kind === "studio-invite" ? (
                       <span className="kicker text-brass">UNUSED</span>
@@ -159,16 +141,16 @@ export default function GrantsTable({
                             setPurgingId(null);
                             void run(async () => {
                               await patchGrant(secret, g.id, {
-                                revoked: !g.revokedAt,
+                                revoked: !g.revoked,
                               });
                             });
                           }}
                           className="kicker text-ink-soft transition hover:text-vermilion"
                         >
-                          {g.revokedAt ? "Restore" : "Revoke"}
+                          {g.revoked ? "Restore" : "Revoke"}
                         </button>
                       )}
-                      {g.revokedAt &&
+                      {g.revoked &&
                         (purgingId === g.id ? (
                           <button
                             type="button"
@@ -201,7 +183,7 @@ export default function GrantsTable({
             {grants.length === 0 && (
               <tr>
                 <td
-                  colSpan={5}
+                  colSpan={4}
                   className="py-6 text-center font-body italic text-ink-soft"
                 >
                   {empty}

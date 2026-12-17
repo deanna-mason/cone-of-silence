@@ -39,7 +39,7 @@ export function createVerifyRouter(store: TokenStore): Router {
       return;
     }
     try {
-      const result = await store.verify(token, { touch: false, kind });
+      const result = await store.verify(token, { kind });
       if (result.ok) {
         failures.clear(key);
         res.json({ valid: true, label: result.grant.label });

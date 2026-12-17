@@ -80,8 +80,13 @@ and points at `/opt/cone-of-silence/data/tokens.json` (see "The token file").
 ## The token file
 
 All server state is `/opt/cone-of-silence/data/tokens.json` (owner `cos`; the server keeps it mode 600 in a 700
-directory): hashed tokens and their event log, no plaintext tokens, no content.
-Back it up before risky changes: `cp tokens.json tokens.json.bak`. Losing it
+directory): hashed tokens with their kind, label, the day each was made and
+whether it is revoked or used. No plaintext tokens, no content, no record of
+when tokens are used. Back it up before risky changes: `cp tokens.json tokens.json.bak`.
+Files written before 2026-12 also held usage timestamps and an event log; the
+server rewrites such a file in the new shape the first time it starts, but any
+`.bak` copy made before then still holds that data, so delete old backups once
+the new server is running. Losing it
 revokes everyone (hosts and studio guests need new tokens). A lost or
 mis-pathed `tokens.json` (e.g. `TOKEN_FILE` unset, so the server starts on an
 empty file elsewhere) makes every pass and host token verify as inactive, and

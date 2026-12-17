@@ -74,9 +74,8 @@ export default function PrivacyPage() {
         />
         <p>
           It also keeps a file of access tokens: each one as a hash (not the token itself) with
-          its type, a label, when it was made, when it was last used and whether it was revoked,
-          plus a log of when tokens are issued, renamed (the old and new label are both kept),
-          revoked, restored or redeemed.
+          its type, a label, the day it was made, and whether it has been revoked or used. It
+          keeps no record of when a token is used, and no log of changes to tokens.
         </p>
         <p>
           The server handles these to connect the call; the call relay keeps no log of them.
@@ -89,7 +88,7 @@ export default function PrivacyPage() {
         <List
           items={[
             "your access tokens (host token, studio pass), and the studio room keys",
-            "the studio name, your take label, and the time you last convened the studio",
+            "the studio name and your take label",
             "your DAY or NIGHT theme choice, and the ID of your most recent take",
             "for the current tab only: the room keys of the call you are in, your camera and microphone choice, and the admin secret if you use the admin page",
             "podcast takes, saved as files in a folder you choose on your device. The browser remembers that folder, nothing more",

@@ -1,13 +1,16 @@
 "use client";
 
+import { useEffect } from "react";
 import { buildRoomHash, type RoomKeys } from "@/lib/roomLink";
-import { markConvened } from "@/lib/studioRoom";
+import { forgetLastConvened } from "@/lib/studioRoom";
 
 // Primary action for a host holding a studio pass: walk into the standing room.
 // Full page load (window.location.assign) — never the client router.
 export default function EnterStudio({ room, name }: { room: RoomKeys; name: string | null }) {
+  // Delete the timestamp older builds kept of the last studio visit.
+  useEffect(() => forgetLastConvened(), []);
+
   function enter() {
-    markConvened();
     // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- full page load is required; the hash router corrupts client nav
     window.location.assign(`/room${buildRoomHash(room)}`);
   }
