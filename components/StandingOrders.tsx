@@ -204,7 +204,7 @@ export default function StandingOrders({ room }: { room: RoomKeys }) {
               The key to this studio. Anyone who opens it walks in, and you cannot call it back.
               <br />
               This link gets another device into one call, while you are in it. A device you will
-              use again needs its own studio invite: ask the host, or mint one in Admin.
+              use again needs its own studio invite: ask the host.
               <br />
               For a guest, open a fresh line from the lobby instead.
             </p>
@@ -253,7 +253,7 @@ export default function StandingOrders({ room }: { room: RoomKeys }) {
               If you leave, the link stops working until you are back.
               <br />
               The other device does not keep the studio. Next time it needs a new link, or its own
-              studio invite.
+              studio invite from the host.
               <br />
               The countdown hides the link here. It does not revoke it.
             </p>
