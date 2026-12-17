@@ -30,9 +30,9 @@ function grant(over: Partial<Grant>): Grant {
     id: "g" + Math.random().toString(36).slice(2),
     label: "x",
     kind: "room-creation",
-    createdAt: "2026-01-01T00:00:00Z",
-    lastUsedAt: null,
-    revokedAt: null,
+    createdOn: "2026-01-01",
+    revoked: false,
+    used: false,
     ...over,
   };
 }
@@ -60,7 +60,7 @@ beforeEach(() => {
       const body = JSON.parse(String(init?.body));
       const g = grants.find((x) => x.id === id)!;
       if ("revoked" in body)
-        g.revokedAt = body.revoked ? "2026-02-01T00:00:00Z" : null;
+        Object.assign(g, { revoked: body.revoked, used: false });
       return new Response(JSON.stringify({ grant: g }), { status: 200 });
     }
     if (method === "DELETE") {
@@ -229,14 +229,14 @@ describe("AdminConsole sections", () => {
         id: "d",
         label: "spent",
         kind: "studio-invite",
-        revokedAt: "2026-02-01T00:00:00Z",
-        lastUsedAt: "2026-02-01T00:00:00Z",
+        revoked: true,
+        used: true,
       }),
       grant({
         id: "r",
         label: "pulled",
         kind: "studio-invite",
-        revokedAt: "2026-02-01T00:00:00Z",
+        revoked: true,
       }),
     ];
     render(<AdminConsole />);
@@ -244,6 +244,9 @@ describe("AdminConsole sections", () => {
     const row = (l: string) => within(studio.getByText(l).closest("tr")!);
     expect(row("fresh").getByText(/unused/i)).toBeTruthy();
     expect(row("spent").getByText(/^used$/i)).toBeTruthy();
+    expect(row("spent").queryByText(/revoked/i)).toBeNull();
+    expect(row("pulled").getByText(/^revoked$/i)).toBeTruthy();
+    expect(row("pulled").queryByText(/^used$/i)).toBeNull();
     expect(row("spent").queryByRole("button", { name: "Restore" })).toBeNull();
 
     fireEvent.click(row("fresh").getByRole("button", { name: "Revoke" }));
@@ -263,5 +266,22 @@ describe("AdminConsole sections", () => {
       row("spent").getByRole("button", { name: "Confirm Purge" }),
     );
     await waitFor(() => expect(studio.queryByText("spent")).toBeNull());
+  });
+
+  it("shows the day each token was made and no last-used column", async () => {
+    grants = [
+      grant({ id: "h", label: "host-a", createdOn: "2026-12-04" }),
+      grant({ id: "i", label: "inv-a", kind: "studio-invite", createdOn: "2026-12-05" }),
+    ];
+    render(<AdminConsole />);
+    await waitFor(() => expect(screen.getByText("host-a")).toBeTruthy());
+    expect(screen.queryByText(/last used/i)).toBeNull();
+    expect(screen.queryByText(/^never$/i)).toBeNull();
+    const host = within(screen.getByText("host-a").closest("tr")!);
+    expect(host.getByText("2026-12-04")).toBeTruthy();
+    const studio = await studioSection();
+    expect(
+      within(studio.getByText("inv-a").closest("tr")!).getByText("2026-12-05"),
+    ).toBeTruthy();
   });
 });

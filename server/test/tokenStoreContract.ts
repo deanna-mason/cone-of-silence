@@ -17,31 +17,24 @@ export function runTokenStoreContract(
       const { token, grant } = await store.mint(`${prefix}alice`);
       expect(token).toMatch(/^[A-Za-z0-9_-]{22}$/);
       expect(grant.label).toBe(`${prefix}alice`);
-      expect(grant.revokedAt).toBeNull();
-      expect(grant.lastUsedAt).toBeNull();
+      expect(grant.revoked).toBe(false);
+      expect(grant.used).toBe(false);
+      expect(grant.createdOn).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(Object.keys(grant).sort()).toEqual(["createdOn", "id", "kind", "label", "revoked", "used"]);
       const listed = await store.list();
       expect(listed.map((g) => g.id)).toContain(grant.id);
       // plaintext token must not appear anywhere in the listing
       expect(JSON.stringify(listed)).not.toContain(token);
     });
 
-    it("verifies a minted token and touches lastUsedAt", async () => {
+    it("verifies a minted token without changing the grant", async () => {
       const store = await makeStore();
       const { token, grant } = await store.mint(`${prefix}bob`);
       const result = await store.verify(token);
       expect(result.ok).toBe(true);
-      if (result.ok) expect(result.grant.id).toBe(grant.id);
+      if (result.ok) expect(result.grant).toEqual(grant);
       const after = (await store.list()).find((g) => g.id === grant.id);
-      expect(after?.lastUsedAt).not.toBeNull();
-    });
-
-    it("verify with touch:false does not update lastUsedAt", async () => {
-      const store = await makeStore();
-      const { token, grant } = await store.mint(`${prefix}carol`);
-      const result = await store.verify(token, { touch: false });
-      expect(result.ok).toBe(true);
-      const after = (await store.list()).find((g) => g.id === grant.id);
-      expect(after?.lastUsedAt).toBeNull();
+      expect(after).toEqual(grant);
     });
 
     it("rejects an unknown token as invalid", async () => {
@@ -51,21 +44,11 @@ export function runTokenStoreContract(
       expect(result).toEqual({ ok: false, reason: "invalid" });
     });
 
-    it("records a minted event", async () => {
-      const store = await makeStore();
-      const { grant } = await store.mint(`${prefix}eve`);
-      const events = await store.listEvents(grant.id);
-      expect(events.map((e) => e.event)).toEqual(["minted"]);
-    });
-
-    it("relabels and records the change", async () => {
+    it("relabels a grant", async () => {
       const store = await makeStore();
       const { grant } = await store.mint(`${prefix}frank`);
       const updated = await store.relabel(grant.id, `${prefix}frank-laptop`);
-      expect(updated.label).toBe(`${prefix}frank-laptop`);
-      const events = await store.listEvents(grant.id);
-      expect(events.map((e) => e.event)).toEqual(["minted", "relabeled"]);
-      expect(events[1]?.detail).toEqual({ from: `${prefix}frank`, to: `${prefix}frank-laptop` });
+      expect(updated).toEqual({ ...grant, label: `${prefix}frank-laptop` });
     });
 
     it("revoked tokens fail verify with reason revoked; restore reactivates", async () => {
@@ -73,15 +56,15 @@ export function runTokenStoreContract(
       const { token, grant } = await store.mint(`${prefix}grace`);
       await store.revoke(grant.id);
       expect(await store.verify(token)).toEqual({ ok: false, reason: "revoked" });
+      const revoked = (await store.list()).find((g) => g.id === grant.id);
+      expect(revoked).toMatchObject({ revoked: true, used: false });
       const restored = await store.restore(grant.id);
-      expect(restored.revokedAt).toBeNull();
+      expect(restored).toEqual(grant);
       const again = await store.verify(token);
       expect(again.ok).toBe(true);
-      const events = await store.listEvents(grant.id);
-      expect(events.map((e) => e.event)).toEqual(["minted", "revoked", "restored"]);
     });
 
-    it("purge removes the grant and its events", async () => {
+    it("purge removes the grant", async () => {
       const store = await makeStore();
       const { token, grant } = await store.mint(`${prefix}heidi`);
       await store.purge(grant.id);
@@ -107,7 +90,7 @@ export function runTokenStoreContract(
       const store = await makeStore();
       const { token } = await store.mint(`${prefix}invite-tok`, "studio-invite");
       expect(await store.verify(token)).toEqual({ ok: false, reason: "invalid" });
-      const ok = await store.verify(token, { kind: "studio-invite", touch: false });
+      const ok = await store.verify(token, { kind: "studio-invite" });
       expect(ok.ok).toBe(true);
     });
 
@@ -116,10 +99,29 @@ export function runTokenStoreContract(
       const { token, grant } = await store.mint(`${prefix}one-shot`, "studio-invite");
       const first = await store.redeem(token);
       expect(first.ok).toBe(true);
+      if (first.ok) expect(first.grant).toMatchObject({ revoked: true, used: true });
       const second = await store.redeem(token);
-      expect(second.ok).toBe(false);
-      const events = await store.listEvents(grant.id);
-      expect(events.map((e) => e.event)).toContain("redeemed");
+      expect(second).toEqual({ ok: false, reason: "revoked" });
+      const burned = (await store.list()).find((g) => g.id === grant.id);
+      expect(burned).toMatchObject({ revoked: true, used: true });
+    });
+
+    it("restore un-burns a redeemed invite so it can be redeemed again", async () => {
+      const store = await makeStore();
+      const { token, grant } = await store.mint(`${prefix}round-trip`, "studio-invite");
+      expect((await store.redeem(token)).ok).toBe(true);
+      const restored = await store.restore(grant.id);
+      expect(restored).toEqual(grant);
+      expect(restored).toMatchObject({ revoked: false, used: false });
+      const again = await store.redeem(token);
+      expect(again.ok).toBe(true);
+    });
+
+    it("revoking an unused invite does not mark it used", async () => {
+      const store = await makeStore();
+      const { grant } = await store.mint(`${prefix}never-used`, "studio-invite");
+      const revoked = await store.revoke(grant.id);
+      expect(revoked).toMatchObject({ revoked: true, used: false });
     });
 
     it("redeem refuses room-creation tokens", async () => {

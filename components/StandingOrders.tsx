@@ -18,8 +18,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { buildInviteLink, type RoomKeys } from "@/lib/roomLink";
 import {
   clearStudioRoom,
-  markConvened,
-  readLastConvened,
+  forgetLastConvened,
   readStudioName,
   setStudioName,
 } from "@/lib/studioRoom";
@@ -48,26 +47,6 @@ function getStudioNameServerSnapshot(): string {
   return DEFAULT_NAME;
 }
 
-// Last-convened has no live-update requirement: the only writer,
-// markConvened(), fires immediately before a full-page navigation
-// (window.location.assign), so nothing ever needs to observe it change
-// in-place. A no-op subscribe preserves the original "read once on mount"
-// behavior.
-function noopSubscribe() {
-  return () => {};
-}
-function getLastConvenedServerSnapshot(): string | null {
-  return null;
-}
-
-function formatConvened(iso: string | null): string {
-  if (!iso) return "never";
-  const d = new Date(iso);
-  const date = d.toLocaleDateString(undefined, { day: "2-digit", month: "short" });
-  const time = d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
-  return `${date} · ${time}`;
-}
-
 export default function StandingOrders({ room }: { room: RoomKeys }) {
   const name = useSyncExternalStore(
     subscribeStudioName,
@@ -75,7 +54,6 @@ export default function StandingOrders({ room }: { room: RoomKeys }) {
     getStudioNameServerSnapshot,
   );
   const [editingName, setEditingName] = useState(false);
-  const convened = useSyncExternalStore(noopSubscribe, readLastConvened, getLastConvenedServerSnapshot);
 
   const [handoffOpen, setHandoffOpen] = useState(false);
   const [remainingMs, setRemainingMs] = useState(BURN_MS);
@@ -106,10 +84,13 @@ export default function StandingOrders({ room }: { room: RoomKeys }) {
     return () => window.clearInterval(tick);
   }, [handoffOpen]);
 
+  // "Last convened" was removed (12/2026): the app keeps no record of when it
+  // is used. Delete the stamp older builds left in this browser.
+  useEffect(() => forgetLastConvened(), []);
+
   const inviteLink = buildInviteLink(room, window.location.origin);
 
   function enterStudio() {
-    markConvened();
     window.location.assign(inviteLink); // full page load — the hash-navigation rule
   }
 
@@ -170,10 +151,9 @@ export default function StandingOrders({ room }: { room: RoomKeys }) {
 
       {/* The lamp and "Line: quiet — standing by" were removed 8/5: both were
           hardcoded, so the dot reported a line state nothing ever measured.
-          The two facts below are real reads. */}
+          "Last convened" went 12/2026: the app keeps no record of when it is used. */}
       <dl className="mt-4 space-y-1 font-type text-sm text-ink-soft">
         <div>Seats: room for 4</div>
-        <div>Last convened: {formatConvened(convened)}</div>
       </dl>
 
       {/* Enter the Studio — RoomControls' Initiate Contact idiom, reused exactly. */}

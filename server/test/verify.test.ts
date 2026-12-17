@@ -19,14 +19,14 @@ async function setup() {
 }
 
 describe("POST /tokens/verify", () => {
-  it("confirms a valid token WITHOUT touching lastUsedAt, and returns its label", async () => {
+  it("confirms a valid token and returns its label, recording nothing", async () => {
     const { app, store } = await setup();
     const { token, grant } = await store.mint("alice");
     const res = await request(app).post("/tokens/verify").send({ token });
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ valid: true, label: "alice" });
     const after = (await store.list()).find((g) => g.id === grant.id);
-    expect(after?.lastUsedAt).toBeNull(); // lobby check ≠ room creation
+    expect(after).toEqual(grant); // verify never records a use
   });
 
   it("verifies a studio pass only when kind:\"studio\"", async () => {
@@ -114,7 +114,6 @@ describe("POST /tokens/verify", () => {
       mint: async () => { throw new StoreUnavailableError("db down"); },
       redeem: async () => { throw new StoreUnavailableError("db down"); },
       list: async () => { throw new StoreUnavailableError("db down"); },
-      listEvents: async () => { throw new StoreUnavailableError("db down"); },
       relabel: async () => { throw new StoreUnavailableError("db down"); },
       revoke: async () => { throw new StoreUnavailableError("db down"); },
       restore: async () => { throw new StoreUnavailableError("db down"); },

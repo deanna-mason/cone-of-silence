@@ -174,9 +174,11 @@ signaling server and droplet operator can observe:
   session lines pair both callers' IPs with join times. IPs and volume exist
   only in memory while relaying. Turn it on temporarily to debug (see RUNBOOK).
 - **The token file**: each access token as a hash (never the token), its kind
-  (host token, studio invite, studio pass), label, creation time, last use and
-  whether it is revoked, plus an event log of issue, rename (old and new label
-  both kept), revoke, restore and redeem.
+  (host token, studio invite, studio pass), label, the UTC day it was made (no
+  time of day), whether it is revoked, and whether a studio invite has been
+  used. Verifying a token never writes: there is no record of when tokens are
+  used and no event log (both removed 2026-12; the server strips them from an
+  older file the first time it starts).
 - Web hosts (Vercel, DigitalOcean) may also keep ordinary request logs.
 
 The server does **not** see: the room `secret`, any derived key, media frames,
@@ -205,7 +207,9 @@ on the droplet, not an oversight. It matches what `/privacy` tells users:
   authority — the secret still never reaches any server. It is the one place a
   room secret lives in the durable storage tier.
 - **Take label** (`cos-take-label`, `lib/takeLabel.ts`), plus the studio name
-  and last-convened time, theme choice and most recent take ID. Low sensitivity.
+  theme choice and most recent take ID. Low sensitivity. (The old
+  last-convened timestamp is no longer kept; the studio surfaces delete
+  `cos-studio-last-convened` if an older build left one.)
 
 There is no session token and no cookie: accounts are gone, so `cos-session` no
 longer exists. `sessionStorage` holds only tab-scoped state (the room keys of the
