@@ -65,6 +65,8 @@ const take = {
 };
 
 vi.mock("@/hooks/usePodcastTake", () => ({
+  // These rooms stand in for Chrome on a Mac, where the studio can record.
+  detectPodcastSupport: () => true,
   usePodcastTake: (args: { audioDeviceId?: string }) => {
     take.args.push(args);
     return {

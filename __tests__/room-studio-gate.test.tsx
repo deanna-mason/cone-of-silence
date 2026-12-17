@@ -7,6 +7,12 @@ import RoomPage from "@/app/room/page";
 import { pinStudioRoom, readStudioRoom } from "@/lib/studioRoom";
 import { setTakeLabel } from "@/lib/takeLabel";
 
+const recording = vi.hoisted(() => ({ supported: false }));
+vi.mock("@/hooks/usePodcastTake", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/hooks/usePodcastTake")>()),
+  detectPodcastSupport: () => recording.supported,
+}));
+
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn() }),
 }));
@@ -83,7 +89,20 @@ function seedStudio(roomId = ID) {
   pinStudioRoom({ roomId, secret: SECRET });
 }
 
+// The page's "can this device record?" gate. Only the page's import is
+// overridden: the hook keeps its own real check, which jsdom fails, so its
+// panel still reads "Wrong Equipment" — fine here, these tests are about
+// whether the podcast tools are shown at all, not what the panel says.
+function stubRecordingSupport() {
+  recording.supported = true;
+}
+
+beforeEach(() => {
+  recording.supported = false; // jsdom, like a phone, can't record
+});
+
 test("the studio room with a pass and a take label renders the podcast panel", async () => {
+  stubRecordingSupport();
   seedStudio();
   setTakeLabel("host_one");
   render(<RoomPage />);
@@ -92,6 +111,7 @@ test("the studio room with a pass and a take label renders the podcast panel", a
 });
 
 test("the studio room with a pass but no label asks for one, then shows the panel", async () => {
+  stubRecordingSupport();
   seedStudio();
   render(<RoomPage />);
   fireEvent.click(await screen.findByRole("button", { name: /enter the cone/i }));
@@ -100,6 +120,21 @@ test("the studio room with a pass but no label asks for one, then shows the pane
   fireEvent.click(screen.getByRole("button", { name: /^save$/i }));
   await waitFor(() => expect(screen.queryByLabelText(/your name on takes/i)).toBeNull());
   expect(await screen.findByText(/wrong equipment/i)).toBeDefined();
+});
+
+// 12/17 phone sighting: on a device that can't record, the studio asked for a
+// name on takes, then pinned an undismissable "Wrong Equipment" banner that
+// (with the rest of the chrome) crushed the video to nothing.
+test("a studio visit on a device that can't record shows no podcast tools at all", async () => {
+  seedStudio();
+  render(<RoomPage />);
+  fireEvent.click(await screen.findByRole("button", { name: /enter the cone/i }));
+  await screen.findByRole("button", { name: /burn & leave/i });
+  expect(screen.queryByLabelText(/your name on takes/i)).toBeNull();
+  expect(screen.queryByText(/wrong equipment/i)).toBeNull();
+  setTakeLabel("host_one");
+  await screen.findByRole("button", { name: /burn & leave/i });
+  expect(screen.queryByText(/wrong equipment/i)).toBeNull();
 });
 
 test("a hosted room never shows podcast tools, even holding both tokens", async () => {

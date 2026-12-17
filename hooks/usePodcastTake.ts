@@ -176,7 +176,7 @@ export interface PodcastTakeArgs {
  * runs during SSR — the guard returns false on the server, and the panel is
  * only mounted once the room page is running on the client.
  */
-function detectSupport(): boolean {
+export function detectPodcastSupport(): boolean {
   if (typeof window === "undefined") return false;
   return (
     typeof window.showDirectoryPicker === "function" &&
@@ -204,7 +204,7 @@ export function usePodcastTake(args: PodcastTakeArgs): PodcastTake {
   const peerCount = peerIds.length;
   const peerKey = peerIds.join("|");
 
-  const [supported] = useState(detectSupport);
+  const [supported] = useState(detectPodcastSupport);
   // Take-label + last-take probes: SSR-safe client-only reads (see the snapshot
   // helpers above). The vault probe is async and stays an effect below.
   const takeLabel = useSyncExternalStore(subscribeTakeLabel, getTakeLabelSnapshot, getNullServerSnapshot);

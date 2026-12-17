@@ -36,12 +36,12 @@ export default function CallControls({
   onToggleShare,
 }: CallControlsProps) {
   const toggleClass = (on: boolean) =>
-    `kicker inline-flex items-center gap-2 border px-4 py-3 transition disabled:cursor-not-allowed disabled:opacity-50 ${
+    `kicker inline-flex items-center gap-2 border px-3 py-3 transition sm:px-4 disabled:cursor-not-allowed disabled:opacity-50 ${
       on ? "border-brass text-ink" : "border-vermilion/60 text-vermilion"
     }`;
 
   return (
-    <div className="hairline flex flex-wrap items-center gap-3 border bg-inset p-4">
+    <div className="hairline flex flex-wrap items-center gap-3 border bg-inset p-3 sm:p-4">
       <button
         type="button"
         aria-pressed={micOn}
@@ -50,7 +50,9 @@ export default function CallControls({
         className={toggleClass(micOn)}
       >
         <MicIcon on={micOn} />
-        {micOn ? "Mic Live" : "Mic Cut"}
+        {/* Phones: icon only (the label stays for screen readers), so the
+            row fits instead of stacking four tall buttons over the video. */}
+        <span className="sr-only sm:not-sr-only">{micOn ? "Mic Live" : "Mic Cut"}</span>
       </button>
       <button
         type="button"
@@ -60,7 +62,7 @@ export default function CallControls({
         className={toggleClass(camOn)}
       >
         <LensIcon on={camOn} />
-        {camOn ? "Lens Open" : "Lens Capped"}
+        <span className="sr-only sm:not-sr-only">{camOn ? "Lens Open" : "Lens Capped"}</span>
       </button>
       {shareSupported && onToggleShare && (
         // Not toggleClass: its off state is alarm-vermilion ("your mic is
@@ -82,14 +84,14 @@ export default function CallControls({
       <button
         type="button"
         onClick={onCopyInvite}
-        className="kicker border border-ink-faint/30 px-4 py-3 text-ink-soft transition hover:border-brass hover:text-signal"
+        className="kicker border border-ink-faint/30 px-3 py-3 text-ink-soft transition hover:border-brass hover:text-signal sm:px-4"
       >
         {copied ? "Link Secured ✓" : "Copy Invite"}
       </button>
       <button
         type="button"
         onClick={onLeave}
-        className="kicker ml-auto bg-vermilion px-5 py-3 text-cream transition hover:bg-vermilion-bright"
+        className="kicker ml-auto bg-vermilion px-4 py-3 text-cream transition hover:bg-vermilion-bright sm:px-5"
       >
         Burn &amp; Leave
       </button>

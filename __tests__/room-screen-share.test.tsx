@@ -57,6 +57,8 @@ const take: { panel: PodcastPanelState } = { panel: ARMED };
 const takeArgs: { videoTrack: unknown }[] = [];
 
 vi.mock("@/hooks/usePodcastTake", () => ({
+  // These rooms stand in for Chrome on a Mac, where the studio can record.
+  detectPodcastSupport: () => true,
   usePodcastTake: (args: { videoTrack: unknown }) => {
     takeArgs.push(args);
     return {
@@ -407,6 +409,29 @@ test("with nothing on the table, faces keep the full grid", async () => {
   expect(faceGrid.className).toContain("gap-3");
   expect(faceGrid.parentElement!.className).toContain("flex-1");
   expect(screen.queryByTestId("episode-stage")).toBeNull(); // not rolling → not staged
+});
+
+// 12/17 phone sighting: on a phone the room's chrome (banners, the wrapped
+// buttons) ate the fixed-height column and the faces got ~0px. On phones the
+// video now has a floor (it takes most of the screen and the controls scroll
+// below); sm+ keeps the old fill-what's-left behaviour.
+test("on phones the faces keep a floor of the screen instead of what's left", async () => {
+  call.peers = [];
+  await enterRoom();
+  const faceGrid = screen.getByText("You").closest("figure")!.parentElement!;
+  const area = faceGrid.parentElement!.className.split(/\s+/);
+  expect(area).toContain("flex-[1_0_60svh]");
+  expect(area).toContain("sm:flex-1");
+});
+
+test("alone on a phone, the empty seat steps aside so your face gets the area", async () => {
+  call.peers = [];
+  await enterRoom();
+  const faceGrid = screen.getByText("You").closest("figure")!.parentElement!;
+  expect(faceGrid.className).toContain("grid-rows-[minmax(0,1fr)]");
+  expect(faceGrid.className).not.toContain("grid-rows-[repeat(2");
+  const seat = screen.getByText(/copy invite to fill this seat/i).closest("figure")!.parentElement!;
+  expect(seat.className.split(/\s+/)).toEqual(expect.arrayContaining(["hidden", "sm:contents"]));
 });
 
 // 2026-10-29: while a two-person take rolls, the faces become the final
