@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { chmod, mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { generateToken, hashToken } from "./crypto.js";
 import {
@@ -133,6 +133,9 @@ export class FileTokenStore implements TokenStore {
       await writeFile(tmp, JSON.stringify(this.data, null, 2), {
         mode: 0o600,
       });
+      // writeFile's mode only applies on create: a stale .tmp left by a crash
+      // could carry looser permissions into the renamed file.
+      await chmod(tmp, 0o600);
       await rename(tmp, this.path); // atomic — no torn files on crash
     } catch (err) {
       throw new StoreUnavailableError(

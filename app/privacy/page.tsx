@@ -75,7 +75,9 @@ export default function PrivacyPage() {
         <p>
           It also keeps a file of access tokens: each one as a hash (not the token itself) with
           its type, a label, the day it was made, and whether it has been revoked or used. It
-          keeps no record of when a token is used, and no log of changes to tokens.
+          keeps no record of when a token is used, and no log of changes to tokens. (A
+          studio pass is made the moment its invite is opened, so the pass&rsquo;s day is
+          also the day the invite was used. No time of day is kept.)
         </p>
         <p>
           The server handles these to connect the call; the call relay keeps no log of them.
