@@ -96,3 +96,14 @@ test("a blocked clipboard swaps the button label to a visible failure state, not
   expect(await screen.findByRole("button", { name: /copy failed/i })).toBeDefined();
   expect(screen.queryByRole("button", { name: /^copy link$/i })).toBeNull();
 });
+
+// A co-host used the hand-off link every visit because the panel called it "the
+// only way onto another device". It is one call only; a regular device needs
+// its own studio invite, and the panel must say so before and after opening.
+test("hand-off copy points a regular device at its own studio invite", () => {
+  render(<StandingOrders room={ROOM} />);
+  expect(screen.queryByText(/only way onto another/i)).toBeNull();
+  expect(screen.getByText(/needs its own studio invite/i)).toBeDefined();
+  fireEvent.click(screen.getByRole("button", { name: /hand off to another device/i }));
+  expect(screen.getByText(/does not keep the studio/i)).toBeDefined();
+});
