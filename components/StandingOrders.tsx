@@ -203,8 +203,8 @@ export default function StandingOrders({ room }: { room: RoomKeys }) {
             <p className="mt-2 font-body text-sm italic text-ink-soft">
               The key to this studio. Anyone who opens it walks in, and you cannot call it back.
               <br />
-              Your studio never leaves this browser, so this link is the only way onto another
-              device.
+              This link gets another device into one call, while you are in it. A device you will
+              use again needs its own studio invite: ask the host, or mint one in Admin.
               <br />
               For a guest, open a fresh line from the lobby instead.
             </p>
@@ -244,11 +244,16 @@ export default function StandingOrders({ room }: { room: RoomKeys }) {
                 it (30s grace, see server/src/rooms/registry.ts), so a link
                 opened cold reports "This Corridor Is Dark". Both facts were
                 missing from the old copy, which sent hosts hunting for
-                somewhere to paste it. */}
+                somewhere to paste it. It also never says the device keeps nothing:
+                a co-host used this every visit instead of asking for a
+                per-device studio invite (12/2026). */}
             <p className="mt-3 font-body text-xs italic text-ink-soft">
               Stay in the studio, then open this link on your other device. It walks straight in.
               <br />
               If you leave, the link stops working until you are back.
+              <br />
+              The other device does not keep the studio. Next time it needs a new link, or its own
+              studio invite.
               <br />
               The countdown hides the link here. It does not revoke it.
             </p>
